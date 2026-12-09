@@ -1,6 +1,6 @@
 /* ---------- khách gọi món bằng QR: báo cho thu ngân, xác nhận / từ chối, in mã QR bàn ---------- */
 S.qreqs = []; S.spk = store.get("speaker", false);
-let qrSeen = new Set(), qrLastSay = 0, qrAC = null;
+let qrSeen = new Set(), qrCnt = {}, qrLastSay = 0, qrAC = null;
 const qrAudio = () => { try { qrAC = qrAC || new (window.AudioContext || window.webkitAudioContext)(); if (qrAC.state === "suspended") qrAC.resume(); } catch (e) {} };
 document.addEventListener("pointerdown", () => { if (S.spk) qrAudio(); }, { passive: true });
 function qrDing() {
@@ -20,7 +20,10 @@ async function qrPoll() {
   const fresh = r.filter(x => !qrSeen.has(x.id));
   S.qreqs = r; fresh.forEach(x => qrSeen.add(x.id));
   qrBanner();
-  if (S.spk && r.length && (fresh.length || Date.now() - qrLastSay > 20000)) { qrLastSay = Date.now(); qrSay(qrText(fresh.length && fresh.length < r.length ? fresh : r)); }
+  if (S.spk) { // mỗi yêu cầu chỉ báo tối đa 3 lần (cách nhau 20 giây), sau đó chỉ còn thanh đỏ trên màn hình
+    const due = r.filter(x => (qrCnt[x.id] || 0) < 3 && (!qrCnt[x.id] || Date.now() - qrLastSay > 20000));
+    if (due.length) { due.forEach(x => qrCnt[x.id] = (qrCnt[x.id] || 0) + 1); qrLastSay = Date.now(); qrSay(qrText(due)); }
+  }
   if (changed) {
     if (S.view === "dine" && !S.dBill && !sheetOpen()) VIEWS.dine(true);
     if (document.getElementById("qrSheet")) { if (r.length) qrOpen(true); else closeSheet(); }
