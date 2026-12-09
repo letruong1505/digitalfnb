@@ -13,7 +13,7 @@ ManifestDPIAware true
 !define APPNAME "Digital FnB"
 !define APPKEY "DigitalFnB"
 !define COMPANY "Nam Linh Group"
-!define VERSION "1.0.4"
+!define VERSION "1.0.5"
 !define TERMS_VERSION "1.0"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPKEY}"
 !define APPREG "Software\NamLinhGroup\${APPKEY}"
