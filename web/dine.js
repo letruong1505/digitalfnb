@@ -255,15 +255,51 @@ function dPayCalc() {
   const disc = Math.min(parseMoney(P.disc), sub), total = sub - disc;
   return { sub, disc, total, all: b.lines.every(l => (P.sel[l.id] || 0) === l.qty) };
 }
-/* Mã QR chuyển khoản (VietQR) cho khách quét: đúng số tiền phần chuyển khoản và nội dung là tên bàn */
+/* Mã QR chuyển khoản cho khách quét. Có cổng thanh toán (SePay/payOS): mã gắn nội dung riêng, tiền về là máy tự nhận biết
+   và (nếu bật "Tiền về là tự hoàn tất hóa đơn") tự thu, đóng bill, in hóa đơn. Không có cổng: mã VietQR tĩnh, thu tay. */
+function dpAmount() { const P = S.dPay, c = dPayCalc(); return P.method === "bank" ? c.total : P.method === "mix" ? parseMoney(P.bank) : 0; }
+async function dpEnsurePay() {
+  const P = S.dPay; if (!P || P.payBusy) return; P.payBusy = true;
+  const a = dpAmount(), bid = S.dBill;
+  try {
+    const r = await api("POST", "/api/pay/start", { amount: a });
+    if (S.dPay === P && S.dBill === bid && dpAmount() === r.amount) P.pay = { code: r.code, amount: r.amount, qr: r.qr || "", provider: r.provider, status: "pending" };
+  } catch (e) { toast(e.message, true); P.pay = { amount: a, status: "error" }; }
+  finally { P.payBusy = false; if (S.dPay === P && document.getElementById("dpQR")) dPaySheet(); }
+}
 function dpQrHtml() {
   const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc(), st = S.settings;
   if (P.method !== "bank" && P.method !== "mix") return "";
-  const a = P.method === "bank" ? c.total : parseMoney(P.bank);
-  if (!st.acct || !st.bankBin) return `<div class="ps" id="dpQR">Chưa khai ngân hàng và số tài khoản ở Cài đặt nên chưa có mã QR. Vẫn ghi nhận được.</div>`;
+  const a = dpAmount();
+  if (!st.payProvider && (!st.acct || !st.bankBin)) return `<div class="ps" id="dpQR">Chưa khai ngân hàng và số tài khoản ở Cài đặt nên chưa có mã QR. Vẫn ghi nhận được.</div>`;
   if (!(a > 0) || a > c.total) return `<div class="ps" id="dpQR">${P.method === "mix" ? "Nhập phần chuyển khoản để hiện mã QR." : ""}</div>`;
-  return `<div id="dpQR" style="display:grid;place-items:center;gap:6px"><div style="width:240px;background:#fff;padding:8px;border-radius:10px">${qrSvg(vietqr(a, b.tableName))}</div><b class="num" style="font-size:20px">${money(a)}</b><div class="ps" style="text-align:center">${esc(st.bankName || "")} · ${esc(st.acct)} · ${esc(st.holder || "")}<br>Số tiền và nội dung đã điền sẵn. Chỉ bấm Thu khi tiền đã về tài khoản.</div></div>`;
+  let qr, status;
+  if (st.payProvider) {
+    const p = P.pay;
+    if (!p || p.amount !== a || p.status === "expired" || (p.status === "error" && p.amount !== a)) { dpEnsurePay(); return `<div class="ps" id="dpQR">Đang tạo mã QR cho ${money(a)}…</div>`; }
+    if (p.status === "error") return `<div class="ps" id="dpQR" style="color:var(--red)">Không tạo được mã QR, kiểm tra cổng thanh toán ở Cài đặt.</div>`;
+    qr = p.provider === "payos" ? p.qr : vietqr(a, p.code);
+    status = p.status === "paid" ? `<div class="change" style="width:100%"><span>Đã nhận ${money(p.amount)}</span><span>✓</span></div>` : `<div class="ps"><span class="pill amber">Đang chờ tiền về…</span> nội dung <b class="num">${esc(p.code)}</b></div>`;
+  } else {
+    qr = vietqr(a, b.tableName);
+    status = `<div class="ps" style="text-align:center">Số tiền và nội dung đã điền sẵn. Chỉ bấm Thu khi tiền đã về tài khoản.</div>`;
+  }
+  return `<div id="dpQR" style="display:grid;place-items:center;gap:6px"><div style="width:240px;background:#fff;padding:8px;border-radius:10px">${qrSvg(qr)}</div><b class="num" style="font-size:20px">${money(a)}</b><div class="ps" style="text-align:center">${esc(st.bankName || "")} · ${esc(st.acct || "")} · ${esc(st.holder || "")}</div>${status}</div>`;
 }
+setInterval(async () => {
+  const P = S.dPay;
+  if (!S.me || S.view !== "dine" || !S.dBill || !P || !P.pay || P.pay.status !== "pending" || P.pay.amount !== dpAmount() || !document.getElementById("dpQR") || P.going) return;
+  try {
+    const r = await api("GET", "/api/pay/status?code=" + encodeURIComponent(P.pay.code));
+    if (S.dPay !== P || r.status === P.pay.status) return;
+    P.pay.status = r.status;
+    if (r.status === "paid") {
+      toast(`Đã nhận ${money(r.amount)} chuyển khoản`); ding();
+      if (S.settings.autoBankDone && P.method === "bank") { P.going = true; dPaySheet(); return ACT.dPayGo(); }
+    }
+    dPaySheet();
+  } catch (e) {}
+}, 3000);
 function dPaySheet() {
   const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc();
   const cs = [...S.customers.values()].sort((a, d) => a.name.localeCompare(d.name, "vi"));
@@ -282,7 +318,8 @@ function dPaySheet() {
     ${P.method === "debt" || P.cust ? `<div class="field"><label for="dp-cust">Khách hàng${P.method === "debt" ? " *" : ""}</label><select id="dp-cust" class="in" data-in="dpf" data-f="cust"><option value="">Khách lẻ</option>${cs.map(x => `<option value="${esc(x.id)}" ${P.cust === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : `<button class="btn sm" data-act="dPayCust">+ Gắn khách hàng</button>`}
     <div class="row"><span class="grow"></span><button class="btn" data-act="close">Đóng</button><button class="btn pri" data-act="dPayGo" ${c.total > 0 ? "" : "disabled"}>${c.all ? "Thu " : "Tách bill, thu "}${money(c.total)}</button></div></div>`, { wide: true });
 }
-ON_INPUT.dpf = el => { S.dPay[el.dataset.f] = el.value; if (el.dataset.f === "given" || el.dataset.f === "bank") { const c = dPayCalc(), need = S.dPay.method === "mix" ? Math.max(0, c.total - parseMoney(S.dPay.bank)) : c.total, g = parseMoney(S.dPay.given); const e = $("#dpChange"); if (e) e.textContent = g > need ? "Thối lại " + money(g - need) : ""; if (el.dataset.f === "bank") { const q = $("#dpQR"); if (q) q.outerHTML = dpQrHtml() || `<div id="dpQR"></div>`; } } };
+ON_INPUT.dpf = el => { S.dPay[el.dataset.f] = el.value; if (el.dataset.f === "given" || el.dataset.f === "bank") { const c = dPayCalc(), need = S.dPay.method === "mix" ? Math.max(0, c.total - parseMoney(S.dPay.bank)) : c.total, g = parseMoney(S.dPay.given); const e = $("#dpChange"); if (e) e.textContent = g > need ? "Thối lại " + money(g - need) : ""; }
+  if (el.dataset.f === "bank") { const P = S.dPay; clearTimeout(P.qt); P.qt = setTimeout(() => { const q = $("#dpQR"); if (q && S.dPay === P) q.outerHTML = dpQrHtml() || `<div id="dpQR"></div>`; }, 500); } };
 ON_CHANGE.dpf = el => { if (el.dataset.f === "disc") { S.dPay.disc = el.value; dPaySheet(); } };
 ON_CHANGE.dpc = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = el.checked ? l.qty : 0; dPaySheet(); };
 ACT.dPayQ = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = Math.min(l.qty, Math.max(0, r3((S.dPay.sel[l.id] || 0) + (+el.dataset.d)))); dPaySheet(); };
