@@ -161,27 +161,34 @@ func escposBitmap(rows [][]byte, dots, feed int, cut, drawer bool) []byte {
 // rawPrint in một phiếu K58/K80 thẳng ra máy in `printer`.
 func rawPrint(body, paper, printer string, feed int, cut, drawer bool) error {
 	t0 := time.Now()
-	textMode := func(why string) error {
-		say("In thẳng: " + why + " → in chữ không dấu")
-		cols, _, _ := textCols(paper)
-		rows := htmlToRows(body, cols)
-		if len(rows) == 0 {
+	// Tự vẽ phiếu (nhanh, có dấu, không cần trình duyệt). Chỉ phiếu có mã QR/ảnh mới cần trình duyệt dựng.
+	nativeMode := func(why string) error {
+		if why != "" {
+			say("In thẳng: " + why + " → tự vẽ phiếu")
+		}
+		_, cols := nativeCols(paper)
+		rows := htmlToRows(body, cols, true)
+		bits, dots := nativeRender(rows, paper)
+		if len(bits) == 0 {
 			return uerr("Phiếu trống, không có gì để in")
 		}
-		data := escposRows(rows, paper, feed, cut, drawer)
+		data := escposBitmap(bits, dots, feed, cut, drawer)
 		if p := os.Getenv("DS_PRINT_RAWFILE"); p != "" {
 			return os.WriteFile(p, data, 0o600)
 		}
 		return sendRaw(printer, data)
 	}
-	// Trình duyệt ẩn vừa lỗi: vài phút tới in chữ ngay, không mất ~10 giây thử lại từng lần
+	if !strings.Contains(body, "<svg") && !strings.Contains(body, "<img") {
+		return nativeMode("")
+	}
+	// Có mã QR: cần trình duyệt ẩn. Nếu vừa lỗi thì in luôn bản không có QR, khỏi mất ~10 giây thử lại từng lần
 	if rawBad.Load() > time.Now().Unix() {
-		return textMode("trình duyệt dựng phiếu đang lỗi")
+		return nativeMode("trình duyệt dựng phiếu đang lỗi")
 	}
 	img, err := rawRender(body, paper, 2400)
 	if err != nil {
 		rawBad.Store(time.Now().Add(10 * time.Minute).Unix())
-		return textMode("không dựng được ảnh phiếu (" + err.Error() + ")")
+		return nativeMode("không dựng được ảnh phiếu có mã QR")
 	}
 	say(fmt.Sprintf("In thẳng: dựng ảnh phiếu mất %.1fs", time.Since(t0).Seconds()))
 	if _, h := rasterize(img, func() int { d, _ := rawDots(paper); return d }()); h > img.Bounds().Dy()-12 { // phiếu dài hơn khung chụp: chụp lại với khung cao hơn

@@ -137,13 +137,17 @@ type pcell struct {
 }
 
 // htmlToRows đổi HTML phiếu thành các dòng chữ kèm kiểu (đậm, giữa, cỡ chữ), rộng tối đa `cols` ký tự thường.
-func htmlToRows(body string, cols int) []prow {
+func htmlToRows(body string, cols int, keepAccents bool) []prow {
 	var out []prow
 	var cells []pcell
 	var cur pcell
 	hasCur := false
 	flushCell := func() {
-		t := strings.TrimSpace(reSpace.ReplaceAllString(vnASCII(html.UnescapeString(cur.text)), " "))
+		t := html.UnescapeString(cur.text)
+		if !keepAccents {
+			t = vnASCII(t)
+		}
+		t = strings.TrimSpace(reSpace.ReplaceAllString(t, " "))
 		if t != "" {
 			cells = append(cells, pcell{t, cur.st})
 		}
@@ -253,7 +257,7 @@ func htmlToRows(body string, cols int) []prow {
 // htmlToLines: chỉ lấy chữ (dùng khi không cần kiểu).
 func htmlToLines(body string, cols int) []string {
 	var o []string
-	for _, r := range htmlToRows(body, cols) {
+	for _, r := range htmlToRows(body, cols, false) {
 		o = append(o, r.Text)
 	}
 	return o
