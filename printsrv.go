@@ -1,7 +1,7 @@
 package main
 
 // In phiếu qua máy chủ: điện thoại (app Android) không in trực tiếp được, nên gửi nội dung phiếu về máy tính chạy
-// Digital Shop; máy tính mở một cửa sổ trình duyệt ẩn danh ở chế độ in thẳng (--kiosk-printing) để in ra máy in mặc định
+// Digital FnB; máy tính mở một cửa sổ trình duyệt ẩn danh ở chế độ in thẳng (--kiosk-printing) để in ra máy in mặc định
 // của Windows rồi tự đóng. Máy in phiếu cần được đặt làm máy in mặc định của Windows.
 
 import (
@@ -118,7 +118,7 @@ var prn = &printer{}
 // run in một phiếu (chặn tới khi cửa sổ in đóng, tối đa 30 giây).
 func (p *printer) run(body, paper string) error {
 	br := printBrowser()
-	if br == "" { return uerr("Máy tính chạy Digital Shop chưa có trình duyệt Edge/Chrome để in. Hãy cài Edge hoặc Chrome trên máy đó.") }
+	if br == "" { return uerr("Máy tính chạy Digital FnB chưa có trình duyệt Edge/Chrome để in. Hãy cài Edge hoặc Chrome trên máy đó.") }
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	dir, err := os.MkdirTemp("", "dsprint")
@@ -172,7 +172,7 @@ func (s *Server) printRoutes(m *http.ServeMux) {
 			writeJSON(w, map[string]bool{"ok": true})
 			return
 		}
-		if printBrowser() == "" { failErr(w, uerr("Máy tính chạy Digital Shop chưa có Edge/Chrome để in. Hãy cài trên máy đó.")); return }
+		if printBrowser() == "" { failErr(w, uerr("Máy tính chạy Digital FnB chưa có Edge/Chrome để in. Hãy cài trên máy đó.")); return }
 		if err := prn.run(body, req.Paper); err != nil {
 			say("In phiếu lỗi: " + err.Error())
 			failErr(w, err)

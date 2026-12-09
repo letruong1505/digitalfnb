@@ -120,6 +120,10 @@ type SaleReq struct {
 	PromoDisc float64 `json:"promoDisc"`
 	PromoNote string  `json:"promoNote"`
 	Points    int     `json:"points"` // điểm khách muốn dùng để giảm giá
+	BankPart  float64 `json:"bankPart"` // method "mix": phần khách chuyển khoản, phần còn lại trả tiền mặt (thiếu thì ghi nợ)
+	KeepPrice bool    `json:"-"`        // giữ giá đã nhập ở dòng (món thời giá), dùng nội bộ
+	Table     string  `json:"-"`
+	BillID    string  `json:"-"`
 }
 
 func (db *DB) CreateInvoice(req SaleReq, u *User) (*Invoice, error) {
@@ -162,7 +166,7 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 			if l.Price < 0 {
 				return uerr("Giá bán không hợp lệ: %s", p.Name)
 			}
-			if !u.editPrice(&s.Settings) {
+			if !req.KeepPrice && !u.editPrice(&s.Settings) {
 				l.Price = unitPrice(p, l.Unit, l.Ratio)
 			}
 			base := r3(l.Qty * l.Ratio)
@@ -180,7 +184,7 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 			if unit == "" {
 				unit = p.Unit
 			}
-			lines = append(lines, Line{PID: p.ID, Code: p.Code, Name: p.Name, Unit: unit, Ratio: l.Ratio, Qty: r3(l.Qty), Price: r0(l.Price), Cost: r0(unitCost)})
+			lines = append(lines, Line{PID: p.ID, Code: p.Code, Name: p.Name, Unit: unit, Ratio: l.Ratio, Qty: r3(l.Qty), Price: r0(l.Price), Cost: r0(unitCost), Note: strings.TrimSpace(l.Note)})
 			sub += l.Qty * l.Price
 			cost += l.Qty * unitCost
 		}
@@ -274,7 +278,7 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 			}
 			promoNote += h.Name
 		}
-		inv := &Invoice{ID: req.CID, Time: saleTime, Lines: lines, Sub: sub, Disc: disc + promo + ptsDisc, Promo: promo, PtsUsed: ptsUsed, PtsDisc: ptsDisc, PromoNote: promoNote, PromoHits: hits, Total: total, Cost: r0(cost), Staff: offStaffName(s, req, u), Note: strings.TrimSpace(req.Note)}
+		inv := &Invoice{ID: req.CID, Time: saleTime, Lines: lines, Sub: sub, Disc: disc + promo + ptsDisc, Promo: promo, PtsUsed: ptsUsed, PtsDisc: ptsDisc, PromoNote: promoNote, PromoHits: hits, Total: total, Cost: r0(cost), Staff: offStaffName(s, req, u), Note: strings.TrimSpace(req.Note), Table: req.Table, BillID: req.BillID}
 		if inv.ID == "" {
 			inv.ID = newID()
 		}
@@ -282,6 +286,20 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 			inv.CustID, inv.CustName = cust.ID, cust.Name
 		}
 		switch req.Method {
+		case "mix":
+			bk := r0(req.BankPart)
+			if bk < 0 { bk = 0 }
+			if bk > total { bk = total }
+			inv.Bank = bk
+			rest := total - bk
+			given := r0(req.Given)
+			if given <= 0 || given > rest { given = rest }
+			inv.Given = given
+			inv.Cash = given
+			if given < rest {
+				if cust == nil { return uerr("Khách còn thiếu %s. Chọn khách hàng để ghi nợ phần còn lại", money(rest-given)) }
+				inv.DebtAmt = rest - given
+			}
 		case "bank":
 			inv.Bank = total
 		case "debt":

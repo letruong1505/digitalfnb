@@ -6,6 +6,7 @@ func TestReplaceInvoice(t *testing.T) {
 	db, err := OpenDB(t.TempDir())
 	if err != nil { t.Fatal(err) }
 	owner := &User{ID: "o", Name: "Chủ", Role: "owner"}
+	db.Do(func(s *State, tx *Tx) error { s.Settings.SellNegative = false; return nil })
 	cash := &User{ID: "c", Name: "Lan", Role: "cashier"}
 	other := &User{ID: "d", Name: "Mai", Role: "cashier"}
 	p, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước", Unit: "chai", Price: 10000, Cost: 6000}, SetStock: f100()}, owner)

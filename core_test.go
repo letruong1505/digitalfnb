@@ -22,6 +22,7 @@ func TestFlow(t *testing.T) {
 	db, err := OpenDB(dir)
 	if err != nil { t.Fatal(err) }
 	u := &User{ID: "u1", Name: "Chủ", Role: "owner"}
+	db.Do(func(s *State, tx *Tx) error { s.Settings.SellNegative = false; return nil })
 
 	p, r := imp(t, db, u, "KiotViet_DanhSachSanPham.xlsx")
 	t.Logf("KV products: src=%s kind=%s header=%d map=%v res=%+v notes=%v", p.Source, p.Kind, p.Header, p.Mapping, r, p.Notes)

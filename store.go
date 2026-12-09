@@ -59,6 +59,8 @@ type Product struct {
 	IsCombo  bool        `json:"isCombo"`
 	Items    []ComboItem `json:"items"`
 	Hidden   bool        `json:"hidden"`
+	Station  string      `json:"station,omitempty"` // trạm chế biến (mã trong Cài đặt → Trạm in): phiếu món tự in ra đúng nơi
+	Weighed  bool        `json:"weighed,omitempty"` // món theo thời giá / theo cân: nhập giá và số lượng lúc gọi món
 	Img      int64       `json:"img,omitempty"` // >0: có ảnh (thời điểm đổi ảnh, dùng để làm mới bộ nhớ đệm)
 	Created  int64       `json:"created"`
 	Updated  int64       `json:"updated"`
@@ -92,6 +94,7 @@ type Line struct {
 	Exp   string  `json:"exp,omitempty"`
 	PromoName string  `json:"promoName,omitempty"` // chương trình / chiến dịch giá đã áp cho dòng này
 	PromoDisc float64 `json:"promoDisc,omitempty"` // tổng tiền giảm của dòng (đã nằm trong giảm giá hóa đơn)
+	Note  string  `json:"note,omitempty"` // ghi chú món (ít cay, không hành…)
 }
 
 type Invoice struct {
@@ -124,6 +127,8 @@ type Invoice struct {
 	VoidAt   int64   `json:"voidAt,omitempty"`
 	EditOf   string  `json:"editOf,omitempty"`   // mã hóa đơn cũ mà hóa đơn này thay thế (sửa đơn)
 	EditedTo string  `json:"editedTo,omitempty"` // hóa đơn cũ đã bị thay bằng hóa đơn mới này
+	Table    string  `json:"table,omitempty"`    // tên bàn (nhà hàng)
+	BillID   string  `json:"billId,omitempty"`   // đơn bàn đã tạo ra hóa đơn này
 }
 
 type Receipt struct {
@@ -266,6 +271,8 @@ type Settings struct {
 	Campaigns      []Campaign `json:"campaigns"`
 	Tiers          []Tier  `json:"tiers"`
 	Loyalty        Loyalty `json:"loyalty"`
+	Stations       []Station `json:"stations"` // trạm chế biến + máy in phiếu bếp/bar
+	AutoSend       bool    `json:"autoSend"` // gọi món xong tự gửi xuống bếp/bar
 }
 
 type State struct {
@@ -282,6 +289,9 @@ type State struct {
 	Closings    map[string]*Closing    `json:"closings"`
 	Images      map[string]*PImg       `json:"images"` // ảnh mặt hàng (khóa = mã mặt hàng), tách khỏi danh sách hàng cho nhẹ
 	Orders    map[string]*Order     `json:"orders"`
+	Areas     map[string]*Area      `json:"areas"`
+	Tables    map[string]*Table     `json:"tables"`
+	Bills     map[string]*Bill      `json:"bills"`
 	Users     map[string]*User      `json:"users"`
 	InInvs    map[string]*InInvoice `json:"inInvoices"`
 	InMap     map[string]*InMap     `json:"inMap"`
@@ -293,10 +303,11 @@ func newState() *State {
 	return &State{
 		Products: map[string]*Product{}, Customers: map[string]*Party{}, Suppliers: map[string]*Party{},
 		Invoices: map[string]*Invoice{}, Receipts: map[string]*Receipt{}, Counts: map[string]*Count{},
-		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Users: map[string]*User{},
+		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Areas: map[string]*Area{}, Tables: map[string]*Table{}, Bills: map[string]*Bill{}, Users: map[string]*User{},
 		InInvs: map[string]*InInvoice{}, InMap: map[string]*InMap{},
 		Counters: map[string]int{},
-		Settings: Settings{Paper: "80", ExpWarn: 30, ExpDanger: 7, MinMargin: 10, Footer: "Cảm ơn quý khách, hẹn gặp lại!", BlockExpired: true},
+		Settings: Settings{Paper: "80", ExpWarn: 30, ExpDanger: 7, MinMargin: 10, Footer: "Cảm ơn quý khách, hẹn gặp lại!", BlockExpired: true, SellNegative: true,
+			Stations: []Station{{ID: "bep", Name: "Bếp", Paper: "80"}, {ID: "bar", Name: "Bar / quầy bia", Paper: "80"}}},
 	}
 }
 
@@ -314,6 +325,9 @@ func (s *State) fill() {
 	if s.Closings == nil { s.Closings = map[string]*Closing{} }
 	if s.Images == nil { s.Images = map[string]*PImg{} }
 	if s.Orders == nil { s.Orders = map[string]*Order{} }
+	if s.Areas == nil { s.Areas = map[string]*Area{} }
+	if s.Tables == nil { s.Tables = map[string]*Table{} }
+	if s.Bills == nil { s.Bills = map[string]*Bill{} }
 	if s.Users == nil { s.Users = map[string]*User{} }
 	if s.InInvs == nil { s.InInvs = map[string]*InInvoice{} }
 	if s.InMap == nil { s.InMap = map[string]*InMap{} }
@@ -419,6 +433,12 @@ func (db *DB) apply(r rec) {
 		applyMap(s.PtsLog, r)
 	case "order":
 		applyMap(s.Orders, r)
+	case "area":
+		applyMap(s.Areas, r)
+	case "table":
+		applyMap(s.Tables, r)
+	case "bill":
+		applyMap(s.Bills, r)
 	case "user":
 		applyMap(s.Users, r)
 	case "inInvoice":
