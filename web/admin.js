@@ -1075,7 +1075,7 @@ ACT.apkCheckNow = async () => {
   const box = $("#apkBox"); if (box) box.textContent = "Đang kiểm tra…";
   if (!window.DS_APK) { if (box) box.textContent = "Bản cài này chưa ghi số phiên bản, hãy cài bản mới nhất từ trang tải."; return; }
   try {
-    const r = await api("GET", "/api/android/latest");
+    const r = await apkLatest();
     if (!r) throw new Error("Chưa có thông tin bản Android");
     if (verNum(r.version) <= verNum(window.DS_APK)) { if (box) box.innerHTML = `Bạn đang dùng bản Android mới nhất (${esc(window.DS_APK)}).`; return; }
     if (box) box.innerHTML = `<div style="color:var(--text)"><b>Có bản Android mới ${esc(r.version)}</b></div><div style="margin-top:6px">${apkBtn(r)}</div><div class="apkmsg ps" style="margin-top:6px">${apkInApp() ? "Ứng dụng tự tải rồi mở trình cài đặt của Android; bấm Cập nhật. Lần đầu Android hỏi cho phép cài từ Digital FnB, hãy bật lên. Dữ liệu được giữ nguyên." : "Tải xong, mở file vừa tải và bấm Cài đặt (Cập nhật). Dữ liệu được giữ nguyên."}</div>`;

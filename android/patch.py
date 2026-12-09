@@ -30,10 +30,29 @@ public class DsUpdater {
 
     private void js(final String code) { act.runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript(code, null); } }); }
     private void state(String st, String msg) { js("window.dsApkState&&window.dsApkState(" + q(st) + "," + q(msg) + ")"); }
-    private static String q(String s) { return "'" + (s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'")) + "'"; }
+    private static String q(String s) { return "'" + (s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ")) + "'"; }
 
     @JavascriptInterface
     public boolean available() { return true; }
+
+    /** Hỏi thẳng kho phát hành bản Android mới nhất (không cần máy chủ, không cần đăng nhập); trả kết quả qua window.dsApkLatest. */
+    @JavascriptInterface
+    public void latest(final String url) {
+        new Thread(new Runnable() { public void run() {
+            String body = "";
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setUseCaches(false);
+                if (c.getResponseCode() == 200) {
+                    InputStream in = c.getInputStream();
+                    byte[] buf = new byte[4096]; int n = in.read(buf);
+                    if (n > 0) body = new String(buf, 0, n, "UTF-8");
+                    in.close();
+                }
+            } catch (Exception e) { body = ""; }
+            js("window.dsApkLatest&&window.dsApkLatest(" + q(body) + ")");
+        } }).start();
+    }
 
     /** Tải và cài. Lần đầu Android hỏi cho phép "cài ứng dụng không rõ nguồn" cho Digital FnB. */
     @JavascriptInterface

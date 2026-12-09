@@ -310,16 +310,37 @@ ACT.apkInstall = b => {
   if (b.dataset.retry) { b.dataset.retry = ""; apkMsg("Đang mở trình cài đặt…"); return window.DSUpdater.retryInstall(); }
   b.disabled = true; apkMsg("Đang tải bản cập nhật…"); window.DSUpdater.install(b.dataset.url);
 };
+/* Hỏi thẳng kho phát hành (không qua máy chủ, không cần đăng nhập). Bản cũ chưa có hàm native thì hỏi qua máy chủ. */
+const APK_BASE = "https://pub-ccfe83f2b7834443814836e1985185b3.r2.dev/digitalfnb/";
+function apkLatest() {
+  if (!(window.DSUpdater && window.DSUpdater.latest)) return api("GET", "/api/android/latest");
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error("hết giờ")), 15000);
+    window.dsApkLatest = s => {
+      clearTimeout(t);
+      try { const j = JSON.parse(s); if (/^\d+(\.\d+){1,3}$/.test(j.version) && /^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/.test(j.file)) return ok({ version: j.version, url: APK_BASE + j.file }); } catch (e) { /* trả lỗi bên dưới */ }
+      no(new Error("Không đọc được thông tin bản mới (cần có internet)"));
+    };
+    window.DSUpdater.latest(APK_BASE + "android-latest.json?t=" + Date.now());
+  });
+}
 async function apkCheck(force) {
-  if (!APP || !window.DS_APK || S.offline || (!force && Date.now() - apkAt < 30 * 60 * 1000)) return;
+  if (!APP || !window.DS_APK || (!force && Date.now() - apkAt < 30 * 60 * 1000)) return;
   apkAt = Date.now();
   try {
-    const r = await api("GET", "/api/android/latest");
+    const r = await apkLatest();
     if (!r || verNum(r.version) <= verNum(window.DS_APK) || (!force && store.get("apkSkip", "") === r.version)) return;
     let el = $("#apkBar"); if (el) el.remove();
     el = document.createElement("div"); el.id = "apkBar"; el.className = "apkbar";
     el.innerHTML = `<div class="apkin"><span>Có bản Digital FnB ${esc(r.version)} mới (đang dùng ${esc(window.DS_APK)}). Dữ liệu được giữ nguyên.</span> ${apkBtn(r)} <span class="apkmsg ps"></span></div><button type="button" aria-label="Để sau" data-act="apkSkip" data-v="${esc(r.version)}">×</button>`;
     document.body.appendChild(el);
-  } catch (e) { /* không có mạng hoặc chưa có bản: bỏ qua */ }
+  } catch (e) { apkAt = 0; /* không có mạng hoặc chưa có bản: bỏ qua, lần sau thử lại */ }
 }
 ACT.apkSkip = b => { store.set("apkSkip", b.dataset.v); const el = $("#apkBar"); if (el) el.remove(); };
+
+/* Tự kiểm tra bản Android mới ngay khi mở app, khi quay lại app và mỗi 30 phút: không cần đăng nhập, không cần kết nối máy chủ */
+if (APP) {
+  setTimeout(() => apkCheck(), 3000);
+  setInterval(() => { if (!document.hidden) apkCheck(); }, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) apkCheck(); });
+}
