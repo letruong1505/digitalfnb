@@ -961,7 +961,7 @@ func (s *Server) routes() {
 			o := st.Settings
 			ns.PayProvider, ns.SepayToken, ns.PayosClientID, ns.PayosAPIKey, ns.PayosChecksum, ns.DisplayKey = o.PayProvider, o.SepayToken, o.PayosClientID, o.PayosAPIKey, o.PayosChecksum, o.DisplayKey
 			ns.GdtUser = o.GdtUser
-			ns.Stations, ns.AutoSend, ns.QROn = o.Stations, o.AutoSend, o.QROn
+			ns.Stations, ns.AutoSend, ns.QROn, ns.WifiName, ns.WifiPass = o.Stations, o.AutoSend, o.QROn, o.WifiName, o.WifiPass
 			ns.Loyalty = o.Loyalty
 			ns.Campaigns = o.Campaigns
 			ns.UpdateOff = o.UpdateOff

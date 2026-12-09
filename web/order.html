@@ -17,7 +17,7 @@ input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-rad
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
 .bar button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:700 17px inherit}.bar button:disabled{opacity:.4}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:var(--mut)}.tag.w{background:#fdf0d5;color:var(--warn)}.tag.g{background:#dff3e6;color:var(--ok)}.tag.r{background:#fbe0dc;color:var(--bad)}
-.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.msg.warn{background:#fdf0d5;color:#7c4a03}
+.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
 .q{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;gap:8px}.tot{font-weight:700}
 </style></head><body>
@@ -61,13 +61,14 @@ function draw() {
   for (const p of list) {
     if (p.group !== g) { g = p.group; h += `<h3>${esc(g || "Thực đơn")}</h3>`; }
     const c = cart[p.id] || 0, out = p.left === 0, max = p.left < 0 ? 50 : p.left;
-    h += `<div class="card" style="padding:4px 12px;margin-bottom:6px"><div class="it"><div class="n"><b>${esc(p.name)}</b><small>${money(p.price)}${p.unit ? " / " + esc(p.unit) : ""}</small> ${p.left < 0 ? "" : out ? `<span class="left out">Hết món</span>` : `<span class="left ${p.left <= 3 ? "low" : ""}">Còn ${fq(p.left)} phần</span>`}</div>
-      <div class="st"><button data-d="-1" data-id="${p.id}" ${c ? "" : "disabled"}>−</button><span>${c || ""}</span><button class="p" data-d="1" data-id="${p.id}" ${out || c >= max ? "disabled" : ""}>+</button></div></div>
+    h += `<div class="card ${out ? "out" : ""}" style="padding:4px 12px;margin-bottom:6px"><div class="it"><div class="n"><b>${esc(p.name)}</b><small>${money(p.price)}${p.unit ? " / " + esc(p.unit) : ""}</small> ${p.left < 0 ? "" : out ? `<span class="left out">HẾT MÓN</span>` : `<span class="left ${p.left <= 3 ? "low" : ""}">Còn ${fq(p.left)} phần</span>`}</div>
+      <div class="st"><button data-d="-1" data-id="${p.id}" ${c ? "" : "disabled"}>−</button><span>${c || ""}</span><button class="p" data-d="1" data-id="${p.id}" ${out || c >= max ? 'data-full="1" style="opacity:.35"' : ""}>+</button></div></div>
       ${c ? `<input type="text" data-n="${p.id}" placeholder="Ghi chú món này (ít cay, không hành…)" value="${esc(notes[p.id] || "")}" maxlength="80" style="margin-bottom:8px">` : ""}</div>`;
   }
   m.innerHTML = h;
   const qi = $("#q"); qi.oninput = () => { q = qi.value; draw(); const e = $("#q"); e.focus(); e.setSelectionRange(q.length, q.length); };
-  m.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const id = b.dataset.id, p = D.menu.find(x => x.id === id); let n = (cart[id] || 0) + +b.dataset.d; if (p.left >= 0) n = Math.min(n, p.left); n = Math.max(0, Math.min(50, n)); if (n) cart[id] = n; else { delete cart[id]; delete notes[id]; } msg = null; draw(); });
+  m.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const id = b.dataset.id, p = D.menu.find(x => x.id === id);
+    if (b.dataset.full) { msg = { k: "err", t: p.left === 0 ? `${p.name} đã hết, vui lòng chọn món khác.` : `${p.name} chỉ còn ${fq(p.left)} phần.` }; draw(); window.scrollTo(0, 0); return; } let n = (cart[id] || 0) + +b.dataset.d; if (p.left >= 0) n = Math.min(n, p.left); n = Math.max(0, Math.min(50, n)); if (n) cart[id] = n; else { delete cart[id]; delete notes[id]; } msg = null; draw(); });
   m.querySelectorAll("[data-n]").forEach(i => i.oninput = () => { notes[i.dataset.n] = i.value; });
   if (focus) { const e = m.querySelector(`[data-n="${focus}"]`); if (e) { e.focus(); e.setSelectionRange(fv.length, fv.length); } }
   const n = Object.values(cart).reduce((a, b) => a + b, 0), tot = Object.entries(cart).reduce((a, [id, c]) => a + c * D.menu.find(x => x.id === id).price, 0);

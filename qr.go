@@ -55,8 +55,7 @@ func qrNeed(s *State, need map[string]float64, pid string, q float64) {
 
 // qrLeft: số phần còn có thể gọi (đã trừ món đang nằm trên các đơn mở và các yêu cầu chờ). -1 = không giới hạn.
 func qrLeft(s *State, p *Product, need map[string]float64) float64 {
-	tracked := s.Settings.SellNegative == false || p.IsCombo && len(p.Items) > 0 || p.Stock != 0 || len(p.Lots) > 0
-	if !tracked {
+	if p.NoTrack && !(p.IsCombo && len(p.Items) > 0) {
 		return -1
 	}
 	if p.IsCombo && len(p.Items) > 0 {
@@ -129,9 +128,10 @@ func qrPending(s *State) []*QReq {
 	return out
 }
 
-func (db *DB) QRSetup(on bool) error {
+func (db *DB) QRSetup(on bool, wifiName, wifiPass string) error {
 	return db.Do(func(s *State, t *Tx) error {
 		s.Settings.QROn = on
+		s.Settings.WifiName, s.Settings.WifiPass = strings.TrimSpace(wifiName), strings.TrimSpace(wifiPass)
 		t.put("settings", "", s.Settings)
 		for _, tb := range s.Tables {
 			if tb.QR == "" {
@@ -433,12 +433,14 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			ID, Name, Area, Token string
 		}
 		out := struct {
-			On     bool     `json:"on"`
-			Bases  []string `json:"bases"`
-			Tables []row    `json:"tables"`
+			On       bool     `json:"on"`
+			WifiName string   `json:"wifiName"`
+			WifiPass string   `json:"wifiPass"`
+			Bases    []string `json:"bases"`
+			Tables   []row    `json:"tables"`
 		}{Bases: lanAddrs(s.port), Tables: []row{}}
 		s.db.Read(func(st *State) {
-			out.On = st.Settings.QROn
+			out.On, out.WifiName, out.WifiPass = st.Settings.QROn, st.Settings.WifiName, st.Settings.WifiPass
 			for _, t := range st.Tables {
 				a := ""
 				if x := st.Areas[t.AreaID]; x != nil {
@@ -458,13 +460,15 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 	}))
 	m.HandleFunc("POST /api/qr/setup", s.auth("manage", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var in struct {
-			On bool `json:"on"`
+			On       bool   `json:"on"`
+			WifiName string `json:"wifiName"`
+			WifiPass string `json:"wifiPass"`
 		}
 		if err := readJSON(r, &in); err != nil {
 			failErr(w, err)
 			return
 		}
-		if err := s.db.QRSetup(in.On); err != nil {
+		if err := s.db.QRSetup(in.On, in.WifiName, in.WifiPass); err != nil {
 			failErr(w, err)
 			return
 		}

@@ -248,7 +248,8 @@ function renderProductForm() {
       ${f.lots.slice().sort((a, b) => a.exp.localeCompare(b.exp)).map(l => { const i = f.lots.indexOf(l); const left = daysTo(l.exp); return `<div class="row"><input type="date" class="in sm" style="width:auto" data-in="pfl" data-i="${i}" value="${esc(l.exp)}" aria-label="Hạn sử dụng"><span class="num"><b>${fq(l.qty)}</b> ${esc(f.unit)}</span><span class="pill ${l.exp < td ? "red" : left <= (S.settings.expDanger || 7) ? "red" : left <= (S.settings.expWarn || 30) ? "amber" : "green"}">${l.exp < td ? "đã hết hạn" : "còn " + left + " ngày"}</span><span class="ps grow">nhập ${vnDate(l.in)}</span><button type="button" class="x" data-act="pfLotRm" data-i="${i}" title="Bỏ theo dõi hạn lô này">×</button></div>`; }).join("")}
       <div class="ps">Phần tồn không thuộc lô nào: ${fq(Math.max(0, f.stock - f.lots.reduce((a, l) => a + l.qty, 0)))} ${esc(f.unit)}. Bán hàng tự trừ lô hạn gần nhất trước.</div></fieldset>` : ""}`}
     ${f.ingredient ? "" : `<div class="grid2"><div class="field"><label for="pf-station">Chế biến ở (in phiếu gọi món)</label><select id="pf-station" class="in" data-in="pf" data-f="station"><option value="">Không in (nước đóng chai, món lấy ngay)</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}" ${f.station === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
-    <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>`}
+    <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>
+    <label class="check"><input type="checkbox" data-in="pfn" ${f.noTrack ? "checked" : ""}> Không theo dõi số lượng còn (món luôn nấu được, khách quét QR không thấy "hết món")</label>`}
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
     <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
   </form>`, { wide: true, focus: isNew ? "#pf-name" : null });
@@ -280,6 +281,7 @@ ON_INPUT.pfu = el => { S.pf.units[+el.dataset.i][el.dataset.f] = el.value; };
 ON_INPUT.pfi = el => { S.pf.items[+el.dataset.i].qty = parseQty(el.value); };
 ON_INPUT.pfl = el => { S.pf.lots[+el.dataset.i].exp = el.value; };
 ON_CHANGE.pfw = el => { S.pf.weighed = el.checked; };
+ON_CHANGE.pfn = el => { S.pf.noTrack = el.checked; };
 ON_CHANGE.pfh = el => { S.pf.hidden = el.checked; };
 ACT.pfUnitAdd = () => { S.pf.units.push({ name: "thùng", ratio: "", price: "", barcode: "" }); renderProductForm(); };
 ACT.pfUnitRm = b => { S.pf.units.splice(+b.dataset.i, 1); renderProductForm(); };
@@ -290,7 +292,7 @@ async function saveProductForm() {
   const f = S.pf;
   const body = {
     id: f.id || "", code: f.code || "", name: f.name, group: f.group || "", unit: f.isCombo ? (f.unit || "combo") : f.unit, barcode: f.barcode || "", location: f.location || "", alias: f.alias || "",
-    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed, ingredient: !!f.ingredient,
+    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed, noTrack: !!f.noTrack, ingredient: !!f.ingredient,
     units: (f.units || []).map(u => ({ name: String(u.name || "").trim(), ratio: parseQty(u.ratio), price: parseMoney(u.price), barcode: String(u.barcode || "").trim() })),
     items: (f.items || []).map(it => ({ pid: it.pid, qty: parseQty(it.qty) })),
   };

@@ -221,7 +221,7 @@ func TestQROrder(t *testing.T) {
 	if len(tok) < 8 { t.Fatal("bàn chưa có mã QR") }
 	one := func(q float64) qrIn { var in qrIn; in.Lines = append(in.Lines, struct { PID string `json:"pid"`; Qty float64 `json:"qty"`; Note string `json:"note"` }{beer.ID, q, "ướp lạnh"}); return in }
 	if _, err := db.QROrder(tok, one(2)); err == nil { t.Fatal("chưa bật QR mà vẫn nhận") }
-	db.QRSetup(true)
+	db.QRSetup(true, "Quan", "12345678")
 	if _, err := db.QROrder("saitoken1234", one(1)); err == nil { t.Fatal("mã sai vẫn nhận") }
 	r1, err := db.QROrder(tok, one(3))
 	if err != nil || r1.More { t.Fatal(err, r1) }
@@ -242,4 +242,13 @@ func TestQROrder(t *testing.T) {
 	if _, err := db.QRDecide(r2.ID, false, "hết đá", u); err != nil { t.Fatal(err) }
 	db.Read(func(s *State) { left = qrLeft(s, s.Products[beer.ID], qrCommitted(s)) })
 	if left != 2 || len(qrPending(db.S)) != 0 { t.Fatalf("từ chối phải trả lại tồn: %v", left) }
+	// món hết hàng (tồn 0) phải báo hết; món "không theo dõi" thì luôn gọi được
+	fish, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Cá lóc nướng", Unit: "con", Price: 180000, Station: "bep"}}, u)
+	free, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước đá", Unit: "ly", Price: 1000, NoTrack: true}}, u)
+	var fl qrIn
+	fl.Lines = append(fl.Lines, struct { PID string `json:"pid"`; Qty float64 `json:"qty"`; Note string `json:"note"` }{fish.ID, 1, ""})
+	if _, err := db.QROrder(tok, fl); err == nil { t.Fatal("món tồn 0 vẫn nhận") }
+	var fr qrIn
+	fr.Lines = append(fr.Lines, struct { PID string `json:"pid"`; Qty float64 `json:"qty"`; Note string `json:"note"` }{free.ID, 3, ""})
+	if _, err := db.QROrder(tok, fr); err != nil { t.Fatal("món không theo dõi phải gọi được:", err) }
 }

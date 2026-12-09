@@ -61,6 +61,7 @@ type Product struct {
 	Hidden     bool        `json:"hidden"`
 	Station    string      `json:"station,omitempty"`    // trạm chế biến (mã trong Cài đặt → Trạm in): phiếu món tự in ra đúng nơi
 	Ingredient bool        `json:"ingredient,omitempty"` // nguyên liệu: không hiện trên thực đơn bán, chỉ tính tồn kho
+	NoTrack    bool        `json:"noTrack,omitempty"`    // món không theo dõi số lượng còn (luôn nấu được): khách quét QR không thấy "hết món"
 	Weighed    bool        `json:"weighed,omitempty"`    // món theo thời giá / theo cân: nhập giá và số lượng lúc gọi món
 	Img        int64       `json:"img,omitempty"`        // >0: có ảnh (thời điểm đổi ảnh, dùng để làm mới bộ nhớ đệm)
 	Created    int64       `json:"created"`
@@ -275,6 +276,8 @@ type Settings struct {
 	Stations       []Station  `json:"stations"` // trạm chế biến + máy in phiếu bếp/bar
 	AutoSend       bool       `json:"autoSend"` // gọi món xong tự gửi xuống bếp/bar
 	QROn           bool       `json:"qrOn"`     // cho khách tự gọi món bằng mã QR tại bàn
+	WifiName       string     `json:"wifiName"` // in trên mã QR bàn để khách kết nối wifi
+	WifiPass       string     `json:"wifiPass"`
 }
 
 type State struct {
