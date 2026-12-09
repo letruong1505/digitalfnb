@@ -101,9 +101,9 @@ function dOrder(soft) {
       ${(b.unprinted || []).length ? `<div class="warnbar">Phiếu ${(b.unprinted || []).map(stName).join(", ")} chưa in được. <button class="btn sm" data-act="dReprintAll">In lại</button></div>` : ""}
       <div class="dlines">${lines}</div>
       <div class="dfoot"><div class="row"><span class="grow">Tạm tính</span><b class="num" style="font-size:20px">${money(tot)}</b></div>
-        <div class="row" style="flex-wrap:wrap"><button class="btn grow" data-act="dPre" ${tot ? "" : "disabled"}>${icon("print")} Tạm tính</button>
-        <button class="btn grow ${un ? "pri" : ""}" data-act="dSend" ${un ? "" : "disabled"}>Gửi bếp/bar${un ? " (" + un + " món)" : ""}</button>
-        <button class="btn grow pri" data-act="dPay" ${tot ? "" : "disabled"}>Thanh toán</button></div></div></aside>
+        <div class="dacts"><button class="btn" data-act="dPre" ${tot ? "" : "disabled"}>${icon("print")}<span>Tạm tính</span></button>
+        <button class="btn ${un ? "pri" : ""}" data-act="dSend" ${un ? "" : "disabled"}><span>Gửi bếp/bar${un ? `<small>${un} món mới</small>` : ""}</span></button>
+        <button class="btn pri" data-act="dPay" ${tot ? "" : "disabled"}><span>Thanh toán</span></button></div></div></aside>
     <div class="dswitch"><button data-act="dTabSet" data-t="menu" aria-pressed="${S.dTab === "menu"}">Thực đơn</button><button data-act="dTabSet" data-t="bill" aria-pressed="${S.dTab === "bill"}">Đơn ${b.lines.length ? "(" + b.lines.length + ")" : ""} · ${money(tot)}</button></div></div>`;
   if (keepQ) { const e = $("#dQ"); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
 }

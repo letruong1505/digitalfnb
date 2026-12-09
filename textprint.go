@@ -119,10 +119,8 @@ func tagStyle(tag, attrs string, in pstyle) pstyle {
 		if f := reFont.FindStringSubmatch(sty); f != nil {
 			px, _ := strconv.ParseFloat(f[1], 64)
 			switch {
-			case px >= 24:
-				st.size = 2
 			case px >= 16:
-				st.size = 1
+				st.size = 2
 			default:
 				st.size = 0
 			}
@@ -166,11 +164,23 @@ func htmlToRows(body string, cols int, keepAccents bool) []prow {
 				rs.size = c.st.size
 			}
 		}
+		n := utf8.RuneCountInString
+		if rs.size == 1 { // chữ "to": nếu vừa nửa bề rộng thì in gấp đôi cả chiều ngang lẫn chiều cao cho cân đối, không thì chỉ cao gấp đôi
+			fit := 0
+			for i, c := range cells {
+				fit += n(c.text)
+				if i > 0 {
+					fit++
+				}
+			}
+			if fit <= cols/2 {
+				rs.size = 2
+			}
+		}
 		w := cols
 		if rs.size == 2 {
 			w = cols / 2
 		}
-		n := utf8.RuneCountInString
 		if len(cells) == 1 {
 			for _, l := range wrapText(cells[0].text, w) {
 				out = append(out, prow{Text: l, Center: rs.center, Bold: rs.bold, Size: rs.size})

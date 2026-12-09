@@ -29,7 +29,7 @@ func TestTextStyled(t *testing.T) {
 		if len(rows[i].Text) > 44 { t.Fatalf("dòng dài: %q", rows[i].Text) }
 	}
 	if shop == nil || !shop.Center || !shop.Bold || shop.Size != 2 { t.Fatalf("tên quán phải giữa, đậm, cỡ lớn: %+v", shop) }
-	if tot == nil || !tot.Bold || tot.Size != 1 || len(tot.Text) != 44 { t.Fatalf("tổng cộng: %+v", tot) }
+	if tot == nil || !tot.Bold || tot.Size != 2 || len(tot.Text) != 22 { t.Fatalf("tổng cộng: %+v", tot) }
 	for _, r := range rows { t.Logf("%v %v %d |%s|", r.Center, r.Bold, r.Size, r.Text) }
 	b := escposRows(rows, "80", 3, true, false)
 	if !bytes.Contains(b, []byte{0x1D, 0x4C, 24, 0}) || !bytes.Contains(b, []byte{0x1D, 0x21, 0x11}) { t.Fatal("thiếu lệnh lề / cỡ chữ") }
