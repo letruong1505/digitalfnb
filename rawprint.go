@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -26,6 +27,8 @@ func rawDots(paper string) (dots, cssW int) {
 }
 
 const rawScale = 2
+
+var rawBad atomic.Int64 // đến thời điểm này (unix) thì bỏ qua trình duyệt ẩn, in chữ luôn
 
 // rawPage: trang HTML không có script, bề rộng đúng bằng bề rộng giấy.
 func rawPage(body, paper string) string {
@@ -158,23 +161,33 @@ func escposBitmap(rows [][]byte, dots, feed int, cut, drawer bool) []byte {
 // rawPrint in một phiếu K58/K80 thẳng ra máy in `printer`.
 func rawPrint(body, paper, printer string, feed int, cut, drawer bool) error {
 	t0 := time.Now()
-	img, err := rawRender(body, paper, 2400)
-	if err == nil { say(fmt.Sprintf("In thẳng: dựng ảnh phiếu mất %.1fs", time.Since(t0).Seconds())) }
-	if err == nil { // phiếu dài hơn khung chụp: chụp lại với khung cao hơn
-		if _, h := rasterize(img, func() int { d, _ := rawDots(paper); return d }()); h > img.Bounds().Dy()-12 {
-			if img2, err2 := rawRender(body, paper, 9000); err2 == nil { img = img2 }
+	textMode := func(why string) error {
+		say("In thẳng: " + why + " → in chữ không dấu")
+		cols, _, _ := textCols(paper)
+		rows := htmlToRows(body, cols)
+		if len(rows) == 0 {
+			return uerr("Phiếu trống, không có gì để in")
 		}
-	}
-	if err != nil {
-		// Không dựng được ảnh phiếu: in chữ không dấu để quầy vẫn ra phiếu
-		say("In thẳng: không dựng được ảnh phiếu, chuyển sang in chữ không dấu: " + err.Error())
-		cols := 48
-		if paper == "58" { cols = 32 }
-		lines := htmlToLines(body, cols)
-		if len(lines) == 0 { return err }
-		data := escposText(lines, feed, cut, drawer)
-		if p := os.Getenv("DS_PRINT_RAWFILE"); p != "" { return os.WriteFile(p, data, 0o600) }
+		data := escposRows(rows, paper, feed, cut, drawer)
+		if p := os.Getenv("DS_PRINT_RAWFILE"); p != "" {
+			return os.WriteFile(p, data, 0o600)
+		}
 		return sendRaw(printer, data)
+	}
+	// Trình duyệt ẩn vừa lỗi: vài phút tới in chữ ngay, không mất ~10 giây thử lại từng lần
+	if rawBad.Load() > time.Now().Unix() {
+		return textMode("trình duyệt dựng phiếu đang lỗi")
+	}
+	img, err := rawRender(body, paper, 2400)
+	if err != nil {
+		rawBad.Store(time.Now().Add(10 * time.Minute).Unix())
+		return textMode("không dựng được ảnh phiếu (" + err.Error() + ")")
+	}
+	say(fmt.Sprintf("In thẳng: dựng ảnh phiếu mất %.1fs", time.Since(t0).Seconds()))
+	if _, h := rasterize(img, func() int { d, _ := rawDots(paper); return d }()); h > img.Bounds().Dy()-12 { // phiếu dài hơn khung chụp: chụp lại với khung cao hơn
+		if img2, err2 := rawRender(body, paper, 9000); err2 == nil {
+			img = img2
+		}
 	}
 	dots, _ := rawDots(paper)
 	rows, h := rasterize(img, dots)
