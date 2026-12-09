@@ -433,6 +433,21 @@ function ccDocHtml(o) {
     ${o.recon || ""}
     <table class="sig"><tr><td class="c">Người kiểm kê<br><i>(ký, ghi rõ họ tên)</i></td><td class="c">Thủ kho<br><i>(ký, ghi rõ họ tên)</i></td><td class="c">Chủ cửa hàng<br><i>(ký, ghi rõ họ tên)</i></td></tr></table></div>`;
 }
+/* Phiếu kiểm kho cho máy in nhiệt (K58/K80): mỗi hàng hóa hai dòng, in thẳng không cần hộp thoại in */
+function ccThermalHtml(o) {
+  const st = S.settings, cls = st.paper === "58" ? "rc p58" : "rc";
+  const act = r => r.actual !== null && r.actual !== undefined;
+  const dif = r => r3(r.actual - r.soft);
+  const rows = o.rows.map((r, i) => `<div>${i + 1}. ${esc(r.name)}${r.unit ? " (" + esc(r.unit) + ")" : ""}</div><table><tr><td>Máy ${fq(r.soft)} · Thực tế ${act(r) ? fq(r.actual) : "........"}</td><td></td><td class="r">${act(r) && dif(r) ? "Lệch " + (dif(r) > 0 ? "+" : "") + fq(dif(r)) : ""}</td></tr></table>${r.note ? `<div>   ${esc(r.note)}</div>` : ""}`).join("");
+  const tot = o.rows.reduce((t, r) => { t.soft += r.soft; if (act(r)) { t.act += r.actual; t.dif += r.actual - r.soft; t.n++; } return t; }, { soft: 0, act: 0, dif: 0, n: 0 });
+  return `<div class="${cls}"><div class="c shop">${esc(st.shopName || "Digital FnB")}</div><hr><div class="c big">PHIẾU KIỂM KHO</div>${o.code ? `<div class="c">${esc(o.code)}</div>` : ""}<div class="c">${esc(o.time)}</div><div>Người kiểm: ${esc(o.staff || "")}</div>${o.note ? `<div>Ghi chú: ${esc(o.note)}</div>` : ""}<hr>${rows}<hr>
+    <table><tr><td class="big">TỔNG</td><td colspan="2" class="r big">${fq(r3(tot.soft))}${tot.n ? " → " + fq(r3(tot.act)) : ""}</td></tr>${tot.n ? `<tr><td>Chênh lệch</td><td colspan="2" class="r">${tot.dif > 0 ? "+" : ""}${fq(r3(tot.dif))}</td></tr>` : ""}</table>
+    <div style="margin-top:14px">Người kiểm kê: ...................</div><div style="margin-top:14px">Thủ kho: ........................</div><div style="margin-top:14px">Chủ cửa hàng: ...................</div></div>`;
+}
+function ccPrintDoc(o) {
+  const st = S.settings, thermal = !st.paper || st.paper === "58" || st.paper === "80";
+  if (thermal && (APP || st.printerName)) printHtml(ccThermalHtml(o)); else printHtml(ccDocHtml(o), "a4");
+}
 function ccReconHtml(lines, forPrint) {
   const rs = lines.filter(l => l.hasPrev);
   if (!rs.length) return "";
@@ -452,7 +467,7 @@ ACT.ccView = b => {
     <div class="tbl" style="max-height:62vh;overflow:auto">${ccDocHtml(o).replace(/<table class="sig">[\s\S]*<\/table>/, "").replace(/<div class="c"><div class="shop">[\s\S]*?<\/h2><\/div>/, "")}</div>
     <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn" data-act="close">Đóng</button><button class="btn pri" data-act="ccPrintView">In lại phiếu</button></div>`, { wide: true });
 };
-ACT.ccPrintView = () => { if (S.ccShow) printHtml(ccDocHtml(S.ccShow()), "a4"); };
+ACT.ccPrintView = () => { if (S.ccShow) ccPrintDoc(S.ccShow()); };
 
 ACT.ccNew = () => {
   if (!S.cc) {
@@ -521,7 +536,7 @@ ACT.ccRm = b => { S.cc.lines.splice(+b.dataset.i, 1); renderCountForm(true); };
 ACT.ccPrint = () => {
   const rows = S.cc.lines.map(l => { const p = S.products.get(l.pid); return p ? { name: p.name, unit: p.unit, soft: p.stock, actual: null, note: "" } : null; }).filter(Boolean);
   if (!rows.length) return toast("Phiếu chưa có mặt hàng", true);
-  printHtml(ccDocHtml({ code: "", time: dt(Date.now()), staff: S.me.name, note: S.cc.note, rows }), "a4");
+  ccPrintDoc({ code: "", time: dt(Date.now()), staff: S.me.name, note: S.cc.note, rows });
 };
 ACT.ccSave = async () => {
   const lines = S.cc.lines.filter(l => String(l.actual).trim() !== "").map(l => ({ pid: l.pid, actual: parseQty(l.actual), note: l.note || "" }));

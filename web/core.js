@@ -639,3 +639,21 @@ function fmtRev(iso) {
   const d = new Date(iso), p = n => String(n).padStart(2, "0");
   return p(d.getHours()) + ":" + p(d.getMinutes()) + " ngày " + p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear();
 }
+
+/* Chỉ giữ một cửa sổ Digital FnB trên mỗi máy: mở thêm lần nữa thì cửa sổ mới tự đóng (cửa sổ cũ vẫn dùng tiếp) */
+(function () {
+  if (window.Capacitor || !window.BroadcastChannel || /[?&]multi=1/.test(location.search)) return;
+  const born = Date.now() + Math.random(), id = String(born); let older = false;
+  const bc = new BroadcastChannel("digitalfnb-window");
+  bc.onmessage = e => { const m = e.data || {}; if (m.t === "hi" && m.id !== id) bc.postMessage({ t: "here", to: m.id, born }); else if (m.t === "here" && m.to === id && m.born < born) older = true; };
+  bc.postMessage({ t: "hi", id });
+  setTimeout(() => {
+    if (!older) return;
+    try { window.close(); } catch (e) {}
+    setTimeout(() => {
+      const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0d6b42;color:#fff;display:grid;place-items:center;text-align:center;padding:24px;font:16px system-ui";
+      d.innerHTML = `<div><b style="font-size:20px">Digital FnB đang mở ở cửa sổ khác</b><p>Hãy dùng cửa sổ đang mở sẵn.</p><button style="padding:10px 18px;border-radius:8px;border:0;font-size:16px">Vẫn dùng cửa sổ này</button></div>`;
+      d.querySelector("button").onclick = () => d.remove(); document.body.appendChild(d);
+    }, 400);
+  }, 600);
+})();
