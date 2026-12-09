@@ -105,6 +105,68 @@ func qrCommitted(s *State) map[string]float64 {
 	return need
 }
 
+// qrCampaigns: các chiến dịch đang diễn ra hôm nay (đang bật và trong khoảng ngày).
+func qrCampaigns(s *State, now time.Time) []Campaign {
+	var out []Campaign
+	for _, c := range s.Settings.Campaigns {
+		p := Promo{Active: c.Active, From: c.From, To: c.To}
+		if promoOn(&p, now) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// qrSale: giá sau giảm của một món theo các chiến dịch đang chạy (lấy mức giảm cao nhất, giống lúc tính tiền).
+func qrSale(p *Product, camps []Campaign) (price float64, name string) {
+	best := 0.0
+	for _, c := range camps {
+		for _, l := range c.Lines {
+			if l.Scope == "product" && l.Target != p.ID {
+				continue
+			}
+			if l.Scope == "group" && (p.Group == "" || norm(p.Group) != norm(l.Target)) {
+				continue
+			}
+			if l.Scope != "product" && l.Scope != "group" {
+				continue
+			}
+			d := l.Value
+			if l.Kind == "pct" {
+				d = p.Price * l.Value / 100
+			}
+			if d > best {
+				best, name = d, c.Name
+			}
+		}
+	}
+	if best <= 0 {
+		return 0, ""
+	}
+	if best > p.Price {
+		best = p.Price
+	}
+	return r0(p.Price - best), name
+}
+
+func qrCampText(s *State, c Campaign) []string {
+	var out []string
+	for _, l := range c.Lines {
+		what := l.Target
+		if l.Scope == "product" {
+			if p := s.Products[l.Target]; p != nil {
+				what = p.Name
+			}
+		}
+		v := fq(l.Value) + "đ"
+		if l.Kind == "pct" {
+			v = fq(l.Value) + "%"
+		}
+		out = append(out, "Giảm "+v+" "+what)
+	}
+	return out
+}
+
 func qrTableByToken(s *State, tok string) *Table {
 	if len(tok) < 8 {
 		return nil
@@ -303,6 +365,13 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			Price float64 `json:"price"`
 			Group string  `json:"group"`
 			Left  float64 `json:"left"`
+			Sale  float64 `json:"sale,omitempty"`
+		}
+		type camp struct {
+			Name  string   `json:"name"`
+			From  string   `json:"from"`
+			To    string   `json:"to"`
+			Lines []string `json:"lines"`
 		}
 		type bl struct {
 			Name   string  `json:"name"`
@@ -316,10 +385,11 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			Table   string  `json:"table"`
 			On      bool    `json:"on"`
 			Menu    []item  `json:"menu"`
+			Camps   []camp  `json:"camps"`
 			Bill    []bl    `json:"bill"`
 			Pending []*QReq `json:"pending"`
 			Recent  []*QReq `json:"recent"`
-		}{Menu: []item{}, Bill: []bl{}, Pending: []*QReq{}, Recent: []*QReq{}}
+		}{Menu: []item{}, Camps: []camp{}, Bill: []bl{}, Pending: []*QReq{}, Recent: []*QReq{}}
 		ok := false
 		s.db.Read(func(st *State) {
 			tb := qrTableByToken(st, r.PathValue("token"))
@@ -332,11 +402,16 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 				return
 			}
 			need := qrCommitted(st)
+			camps := qrCampaigns(st, time.Now())
+			for _, c := range camps {
+				out.Camps = append(out.Camps, camp{c.Name, c.From, c.To, qrCampText(st, c)})
+			}
 			for _, p := range st.Products {
 				if p.Hidden || p.Ingredient || p.Weighed || p.Price <= 0 {
 					continue
 				}
-				out.Menu = append(out.Menu, item{p.ID, p.Name, p.Unit, p.Price, p.Group, qrLeft(st, p, need)})
+				sale, _ := qrSale(p, camps)
+				out.Menu = append(out.Menu, item{p.ID, p.Name, p.Unit, p.Price, p.Group, qrLeft(st, p, need), sale})
 			}
 			sort.Slice(out.Menu, func(i, j int) bool {
 				a, b := out.Menu[i], out.Menu[j]

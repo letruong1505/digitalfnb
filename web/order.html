@@ -17,7 +17,7 @@ input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-rad
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
 .bar button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:700 17px inherit}.bar button:disabled{opacity:.4}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:var(--mut)}.tag.w{background:#fdf0d5;color:var(--warn)}.tag.g{background:#dff3e6;color:var(--ok)}.tag.r{background:#fbe0dc;color:var(--bad)}
-.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
+.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.camp{background:linear-gradient(135deg,#c0392b,#e67e22);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.camp b{font-size:17px;display:block}.camp small{display:block;opacity:.95;margin-top:2px}.camp ul{margin:6px 0 0;padding-left:18px}.old{text-decoration:line-through;color:var(--mut);margin-right:6px}.sale{color:var(--bad);font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
 .q{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;gap:8px}.tot{font-weight:700}
 </style></head><body>
@@ -30,6 +30,7 @@ let D = null, cart = {}, notes = {}, msg = null, busy = false, q = "";
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => Math.round(n).toLocaleString("vi-VN") + "đ";
+const dmy = s => String(s || "").split("-").reverse().join("/");
 const fq = n => String(Math.round(n * 100) / 100).replace(".", ",");
 async function load() {
   try {
@@ -48,6 +49,7 @@ function draw() {
   for (const id of Object.keys(cart)) { const p = D.menu.find(x => x.id === id); if (!p) delete cart[id]; else if (p.left >= 0 && cart[id] > p.left) { cart[id] = p.left; if (!cart[id]) delete cart[id]; } }
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.n : null, fv = focus ? document.activeElement.value : null;
   let h = "";
+  for (const c of D.camps || []) h += `<div class="camp"><b>🎉 ${esc(c.name)}</b><small>Từ ${dmy(c.from)} đến ${dmy(c.to)}</small><ul>${(c.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
   if (msg) h += `<div class="msg ${msg.k}">${esc(msg.t)}</div>`;
   for (const r of D.recent || []) h += `<div class="msg err">Nhân viên chưa nhận yêu cầu gọi ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}${r.reason ? ": " + esc(r.reason) : ""}. Vui lòng gọi nhân viên.</div>`;
   for (const r of D.pending || []) h += `<div class="msg warn"><b>Đang chờ nhân viên xác nhận:</b> ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}</div>`;
@@ -61,7 +63,7 @@ function draw() {
   for (const p of list) {
     if (p.group !== g) { g = p.group; h += `<h3>${esc(g || "Thực đơn")}</h3>`; }
     const c = cart[p.id] || 0, out = p.left === 0, max = p.left < 0 ? 50 : p.left;
-    h += `<div class="card ${out ? "out" : ""}" style="padding:4px 12px;margin-bottom:6px"><div class="it"><div class="n"><b>${esc(p.name)}</b><small>${money(p.price)}${p.unit ? " / " + esc(p.unit) : ""}</small> ${p.left < 0 ? "" : out ? `<span class="left out">HẾT MÓN</span>` : `<span class="left ${p.left <= 3 ? "low" : ""}">Còn ${fq(p.left)} phần</span>`}</div>
+    h += `<div class="card ${out ? "out" : ""}" style="padding:4px 12px;margin-bottom:6px"><div class="it"><div class="n"><b>${esc(p.name)}</b><small>${p.sale ? `<span class="old">${money(p.price)}</span><span class="sale">${money(p.sale)}</span>` : money(p.price)}${p.unit ? " / " + esc(p.unit) : ""}</small> ${p.left < 0 ? "" : out ? `<span class="left out">HẾT MÓN</span>` : `<span class="left ${p.left <= 3 ? "low" : ""}">Còn ${fq(p.left)} phần</span>`}</div>
       <div class="st"><button data-d="-1" data-id="${p.id}" ${c ? "" : "disabled"}>−</button><span>${c || ""}</span><button class="p" data-d="1" data-id="${p.id}" ${out || c >= max ? 'data-full="1" style="opacity:.35"' : ""}>+</button></div></div>
       ${c ? `<input type="text" data-n="${p.id}" placeholder="Ghi chú món này (ít cay, không hành…)" value="${esc(notes[p.id] || "")}" maxlength="80" style="margin-bottom:8px">` : ""}</div>`;
   }
@@ -71,7 +73,7 @@ function draw() {
     if (b.dataset.full) { msg = { k: "err", t: p.left === 0 ? `${p.name} đã hết, vui lòng chọn món khác.` : `${p.name} chỉ còn ${fq(p.left)} phần.` }; draw(); window.scrollTo(0, 0); return; } let n = (cart[id] || 0) + +b.dataset.d; if (p.left >= 0) n = Math.min(n, p.left); n = Math.max(0, Math.min(50, n)); if (n) cart[id] = n; else { delete cart[id]; delete notes[id]; } msg = null; draw(); });
   m.querySelectorAll("[data-n]").forEach(i => i.oninput = () => { notes[i.dataset.n] = i.value; });
   if (focus) { const e = m.querySelector(`[data-n="${focus}"]`); if (e) { e.focus(); e.setSelectionRange(fv.length, fv.length); } }
-  const n = Object.values(cart).reduce((a, b) => a + b, 0), tot = Object.entries(cart).reduce((a, [id, c]) => a + c * D.menu.find(x => x.id === id).price, 0);
+  const n = Object.values(cart).reduce((a, b) => a + b, 0), tot = Object.entries(cart).reduce((a, [id, c]) => a + c * (D.menu.find(x => x.id === id).sale || D.menu.find(x => x.id === id).price), 0);
   $("#bar").hidden = !n; $("#go").disabled = busy; $("#go").textContent = busy ? "Đang gửi…" : `Gửi gọi món · ${n} phần · ${money(tot)}`;
 }
 $("#go").onclick = async () => {

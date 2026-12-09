@@ -1,6 +1,7 @@
 package main
 
 import (
+	"time"
 	"strings"
 	"testing"
 )
@@ -251,4 +252,23 @@ func TestQROrder(t *testing.T) {
 	var fr qrIn
 	fr.Lines = append(fr.Lines, struct { PID string `json:"pid"`; Qty float64 `json:"qty"`; Note string `json:"note"` }{free.ID, 3, ""})
 	if _, err := db.QROrder(tok, fr); err != nil { t.Fatal("món không theo dõi phải gọi được:", err) }
+}
+
+func TestQRCampaign(t *testing.T) {
+	db, _ := OpenDB(t.TempDir())
+	u := &User{ID: "w", Name: "Lan", Role: "owner"}
+	beer, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Bia", Unit: "lon", Group: "Bia", Price: 20000}}, u)
+	now := time.Now()
+	day := func(n int) string { return now.AddDate(0, 0, n).Format("2006-01-02") }
+	if err := db.SaveCampaigns([]Campaign{
+		{Name: "Khai trương", Active: true, From: day(-1), To: day(1), Lines: []CampLine{{Scope: "group", Target: "Bia", Kind: "pct", Value: 10}}},
+		{Name: "Sắp tới", Active: true, From: day(5), To: day(7), Lines: []CampLine{{Scope: "group", Target: "Bia", Kind: "pct", Value: 50}}},
+		{Name: "Đã tắt", Active: false, From: day(-1), To: day(1), Lines: []CampLine{{Scope: "group", Target: "Bia", Kind: "amt", Value: 9000}}},
+	}); err != nil { t.Fatal(err) }
+	db.Read(func(s *State) {
+		cs := qrCampaigns(s, now)
+		if len(cs) != 1 || cs[0].Name != "Khai trương" { t.Fatalf("chỉ chiến dịch đang chạy: %+v", cs) }
+		if p, n := qrSale(s.Products[beer.ID], cs); p != 18000 || n != "Khai trương" { t.Fatalf("giá sau giảm %v %q", p, n) }
+		if tx := qrCampText(s, cs[0]); len(tx) != 1 || tx[0] != "Giảm 10% Bia" { t.Fatalf("%v", tx) }
+	})
 }
