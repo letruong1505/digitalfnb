@@ -255,6 +255,15 @@ function dPayCalc() {
   const disc = Math.min(parseMoney(P.disc), sub), total = sub - disc;
   return { sub, disc, total, all: b.lines.every(l => (P.sel[l.id] || 0) === l.qty) };
 }
+/* Mã QR chuyển khoản (VietQR) cho khách quét: đúng số tiền phần chuyển khoản và nội dung là tên bàn */
+function dpQrHtml() {
+  const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc(), st = S.settings;
+  if (P.method !== "bank" && P.method !== "mix") return "";
+  const a = P.method === "bank" ? c.total : parseMoney(P.bank);
+  if (!st.acct || !st.bankBin) return `<div class="ps" id="dpQR">Chưa khai ngân hàng và số tài khoản ở Cài đặt nên chưa có mã QR. Vẫn ghi nhận được.</div>`;
+  if (!(a > 0) || a > c.total) return `<div class="ps" id="dpQR">${P.method === "mix" ? "Nhập phần chuyển khoản để hiện mã QR." : ""}</div>`;
+  return `<div id="dpQR" style="display:grid;place-items:center;gap:6px"><div style="width:240px;background:#fff;padding:8px;border-radius:10px">${qrSvg(vietqr(a, b.tableName))}</div><b class="num" style="font-size:20px">${money(a)}</b><div class="ps" style="text-align:center">${esc(st.bankName || "")} · ${esc(st.acct)} · ${esc(st.holder || "")}<br>Số tiền và nội dung đã điền sẵn. Chỉ bấm Thu khi tiền đã về tài khoản.</div></div>`;
+}
 function dPaySheet() {
   const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc();
   const cs = [...S.customers.values()].sort((a, d) => a.name.localeCompare(d.name, "vi"));
@@ -269,10 +278,11 @@ function dPaySheet() {
     <div class="chips">${[["cash", "Tiền mặt"], ["bank", "Chuyển khoản"], ["mix", "Tiền mặt + CK"], ["debt", "Ghi nợ"]].map(([k, t]) => `<button class="chip" aria-pressed="${P.method === k}" data-act="dPayM" data-m="${k}">${t}</button>`).join("")}</div>
     ${P.method === "mix" ? `<div class="field"><label for="dp-bank">Phần chuyển khoản (đ)</label><input id="dp-bank" class="in num" inputmode="numeric" data-in="dpf" data-f="bank" value="${esc(P.bank)}"></div>` : ""}
     ${P.method === "cash" || P.method === "mix" ? `<div class="field"><label for="dp-given">Khách đưa tiền mặt (đ) — cần ${money(need)}</label><input id="dp-given" class="in num" inputmode="numeric" data-in="dpf" data-f="given" value="${esc(P.given)}" placeholder="${fmt(need)}"><div class="ps" id="dpChange">${given > need ? "Thối lại " + money(given - need) : ""}</div></div>` : ""}
+    ${dpQrHtml()}
     ${P.method === "debt" || P.cust ? `<div class="field"><label for="dp-cust">Khách hàng${P.method === "debt" ? " *" : ""}</label><select id="dp-cust" class="in" data-in="dpf" data-f="cust"><option value="">Khách lẻ</option>${cs.map(x => `<option value="${esc(x.id)}" ${P.cust === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : `<button class="btn sm" data-act="dPayCust">+ Gắn khách hàng</button>`}
     <div class="row"><span class="grow"></span><button class="btn" data-act="close">Đóng</button><button class="btn pri" data-act="dPayGo" ${c.total > 0 ? "" : "disabled"}>${c.all ? "Thu " : "Tách bill, thu "}${money(c.total)}</button></div></div>`, { wide: true });
 }
-ON_INPUT.dpf = el => { S.dPay[el.dataset.f] = el.value; if (el.dataset.f === "given" || el.dataset.f === "bank") { const c = dPayCalc(), need = S.dPay.method === "mix" ? Math.max(0, c.total - parseMoney(S.dPay.bank)) : c.total, g = parseMoney(S.dPay.given); const e = $("#dpChange"); if (e) e.textContent = g > need ? "Thối lại " + money(g - need) : ""; } };
+ON_INPUT.dpf = el => { S.dPay[el.dataset.f] = el.value; if (el.dataset.f === "given" || el.dataset.f === "bank") { const c = dPayCalc(), need = S.dPay.method === "mix" ? Math.max(0, c.total - parseMoney(S.dPay.bank)) : c.total, g = parseMoney(S.dPay.given); const e = $("#dpChange"); if (e) e.textContent = g > need ? "Thối lại " + money(g - need) : ""; if (el.dataset.f === "bank") { const q = $("#dpQR"); if (q) q.outerHTML = dpQrHtml() || `<div id="dpQR"></div>`; } } };
 ON_CHANGE.dpf = el => { if (el.dataset.f === "disc") { S.dPay.disc = el.value; dPaySheet(); } };
 ON_CHANGE.dpc = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = el.checked ? l.qty : 0; dPaySheet(); };
 ACT.dPayQ = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = Math.min(l.qty, Math.max(0, r3((S.dPay.sel[l.id] || 0) + (+el.dataset.d)))); dPaySheet(); };
