@@ -806,6 +806,34 @@ func (db *DB) DeleteTable(id string) error {
 	})
 }
 
+// SaveStations: danh sách trạm chế biến + máy in + tự gửi món.
+func (db *DB) SaveStations(list []Station, autoSend bool) error {
+	seen := map[string]bool{}
+	out := make([]Station, 0, len(list))
+	for _, st := range list {
+		st.Name = strings.TrimSpace(st.Name)
+		if st.Name == "" {
+			return uerr("Nhập tên cho mọi trạm")
+		}
+		if st.ID == "" {
+			st.ID = newID()
+		}
+		if seen[st.ID] {
+			return uerr("Trùng mã trạm")
+		}
+		seen[st.ID] = true
+		if st.Paper != "58" {
+			st.Paper = "80"
+		}
+		out = append(out, st)
+	}
+	return db.Do(func(s *State, t *Tx) error {
+		s.Settings.Stations, s.Settings.AutoSend = out, autoSend
+		t.put("settings", "", s.Settings)
+		return nil
+	})
+}
+
 // ---------- API ----------
 
 type dineView struct {
@@ -915,6 +943,21 @@ func (s *Server) printJobs(jobs []ticketJob) {
 
 func (s *Server) dineRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/dine", s.auth("", func(w http.ResponseWriter, r *http.Request, u *User) { writeJSON(w, s.dineSnapshot()) }))
+	m.HandleFunc("POST /api/stations", s.auth("manage", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var in struct {
+			Stations []Station `json:"stations"`
+			AutoSend bool      `json:"autoSend"`
+		}
+		if err := readJSON(r, &in); err != nil {
+			failErr(w, err)
+			return
+		}
+		if err := s.db.SaveStations(in.Stations, in.AutoSend); err != nil {
+			failErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
 	m.HandleFunc("POST /api/areas", s.auth("manage", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var a Area
 		if err := readJSON(r, &a); err != nil {

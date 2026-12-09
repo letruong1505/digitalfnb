@@ -1,4 +1,4 @@
-/* Digital Shop — đơn đặt (Zalo), hàng hóa, nhập hàng, kiểm kho */
+/* Digital FnB — đơn đặt (Zalo), hàng hóa, nhập hàng, kiểm kho */
 "use strict";
 
 /* ================= ĐƠN ĐẶT / ZALO ================= */
@@ -242,6 +242,8 @@ function renderProductForm() {
     ${!isNew && f.lots.length ? `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Lô hàng theo hạn sử dụng</legend>
       ${f.lots.slice().sort((a, b) => a.exp.localeCompare(b.exp)).map(l => { const i = f.lots.indexOf(l); const left = daysTo(l.exp); return `<div class="row"><input type="date" class="in sm" style="width:auto" data-in="pfl" data-i="${i}" value="${esc(l.exp)}" aria-label="Hạn sử dụng"><span class="num"><b>${fq(l.qty)}</b> ${esc(f.unit)}</span><span class="pill ${l.exp < td ? "red" : left <= (S.settings.expDanger || 7) ? "red" : left <= (S.settings.expWarn || 30) ? "amber" : "green"}">${l.exp < td ? "đã hết hạn" : "còn " + left + " ngày"}</span><span class="ps grow">nhập ${vnDate(l.in)}</span><button type="button" class="x" data-act="pfLotRm" data-i="${i}" title="Bỏ theo dõi hạn lô này">×</button></div>`; }).join("")}
       <div class="ps">Phần tồn không thuộc lô nào: ${fq(Math.max(0, f.stock - f.lots.reduce((a, l) => a + l.qty, 0)))} ${esc(f.unit)}. Bán hàng tự trừ lô hạn gần nhất trước.</div></fieldset>` : ""}`}
+    <div class="grid2"><div class="field"><label for="pf-station">Chế biến ở (in phiếu gọi món)</label><select id="pf-station" class="in" data-in="pf" data-f="station"><option value="">Không in (nước đóng chai, món lấy ngay)</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}" ${f.station === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+    <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
     <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
   </form>`, { wide: true, focus: isNew ? "#pf-name" : null });
@@ -272,6 +274,7 @@ ACT.pfSplit = () => {
 ON_INPUT.pfu = el => { S.pf.units[+el.dataset.i][el.dataset.f] = el.value; };
 ON_INPUT.pfi = el => { S.pf.items[+el.dataset.i].qty = parseQty(el.value); };
 ON_INPUT.pfl = el => { S.pf.lots[+el.dataset.i].exp = el.value; };
+ON_CHANGE.pfw = el => { S.pf.weighed = el.checked; };
 ON_CHANGE.pfh = el => { S.pf.hidden = el.checked; };
 ACT.pfUnitAdd = () => { S.pf.units.push({ name: "thùng", ratio: "", price: "", barcode: "" }); renderProductForm(); };
 ACT.pfUnitRm = b => { S.pf.units.splice(+b.dataset.i, 1); renderProductForm(); };
@@ -282,7 +285,7 @@ async function saveProductForm() {
   const f = S.pf;
   const body = {
     id: f.id || "", code: f.code || "", name: f.name, group: f.group || "", unit: f.isCombo ? (f.unit || "combo") : f.unit, barcode: f.barcode || "", location: f.location || "", alias: f.alias || "",
-    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo,
+    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed,
     units: (f.units || []).map(u => ({ name: String(u.name || "").trim(), ratio: parseQty(u.ratio), price: parseMoney(u.price), barcode: String(u.barcode || "").trim() })),
     items: (f.items || []).map(it => ({ pid: it.pid, qty: parseQty(it.qty) })),
   };
@@ -294,7 +297,7 @@ async function saveProductForm() {
   }
   { const bu = String(body.unit || "").trim().toLowerCase(), dup = body.units.find(u => u.name && u.ratio > 1 && u.name.toLowerCase() === bu);
     if (dup) return toast(`Đơn vị lớn "${dup.name}" đang trùng đơn vị tính "${body.unit}". Hãy đổi Đơn vị tính thành đơn vị nhỏ nhất (vd gói), đơn vị lớn là ${dup.name} = ${fq(dup.ratio)} gói.`, true); }
-  if (!body.price && !confirmZero()) return;
+  if (!body.price && !body.weighed && !confirmZero()) return;
   const r = await run(() => api("POST", "/api/products", body), f.id ? "Đã lưu " + body.name : "Đã thêm " + body.name);
   if (r) {
     if (f._img) await run(() => api("POST", "/api/products/images", { items: [{ pid: r.id, data: f._img }] }));
@@ -419,7 +422,7 @@ function ccDocHtml(o) {
   const rows = o.rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.name)}${r.unit ? ` <span class="ps">(${esc(r.unit)})</span>` : ""}</td><td class="r">${fq(r.soft)}</td><td class="r">${r.actual === null || r.actual === undefined ? "" : fq(r.actual)}</td><td>${esc(r.note || "")}${r.actual !== null && r.actual !== undefined && r.actual !== r.soft ? `<div style="font-size:.85em">Lệch ${r.actual - r.soft > 0 ? "+" : ""}${fq(r3(r.actual - r.soft))}</div>` : ""}</td></tr>`).join("");
   const tot = o.rows.reduce((t, r) => { t.soft += r.soft; if (r.actual !== null && r.actual !== undefined) { t.act += r.actual; t.dif += r.actual - r.soft; t.n++; } return t; }, { soft: 0, act: 0, dif: 0, n: 0 });
   const totRow = `<tr class="tot"><td></td><td><b>TỔNG CỘNG</b></td><td class="r"><b>${fq(r3(tot.soft))}</b></td><td class="r"><b>${tot.n ? fq(r3(tot.act)) : ""}</b></td><td>${tot.n ? `<b>Lệch ${tot.dif > 0 ? "+" : ""}${fq(r3(tot.dif))}</b>` : ""}</td></tr>`;
-  return `<div class="pdoc"><div class="c"><div class="shop">${esc(S.settings.shopName || "Digital Shop")}</div><h2 style="margin:4px 0">PHIẾU KIỂM KHO${o.code ? " " + esc(o.code) : ""}</h2></div>
+  return `<div class="pdoc"><div class="c"><div class="shop">${esc(S.settings.shopName || "Digital FnB")}</div><h2 style="margin:4px 0">PHIẾU KIỂM KHO${o.code ? " " + esc(o.code) : ""}</h2></div>
     <div style="margin:6px 0">Ngày kiểm: ${esc(o.time)} &nbsp;·&nbsp; Người kiểm: <b>${esc(o.staff || "")}</b>${o.note ? " &nbsp;·&nbsp; " + esc(o.note) : ""}</div>
     <table class="pt"><thead><tr><th style="width:8mm">STT</th><th>Hàng hóa</th><th style="width:24mm">Phần mềm</th><th style="width:26mm">Kho thực tế</th><th style="width:42mm">Ghi chú</th></tr></thead><tbody>${rows}${totRow}</tbody></table>
     ${o.recon || ""}

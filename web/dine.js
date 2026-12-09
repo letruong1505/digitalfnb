@@ -1,0 +1,321 @@
+/* Digital FnB — sơ đồ bàn, gọi món, gửi bếp/bar, tách bill, thanh toán; cài đặt khu / bàn / trạm in */
+"use strict";
+S.dine = { areas: [], tables: [], bills: [], loaded: false };
+S.dArea = store.get("dArea", ""); S.dBill = ""; S.dQ = ""; S.dGroup = ""; S.dTab = "menu"; S.dSig = "";
+const dBillOf = id => S.dine.bills.find(b => b.id === id);
+const dTableBill = tid => S.dine.bills.find(b => b.tableId === tid);
+const dTotal = b => Math.round((b.lines || []).reduce((a, l) => a + l.qty * l.price, 0));
+const dUnsent = b => (b.lines || []).reduce((a, l) => a + Math.max(0, r3(l.qty - l.sent)), 0);
+const dMins = t => Math.max(0, Math.floor((Date.now() - t) / 60000));
+const dAgo = t => { const m = dMins(t); return m < 60 ? m + "p" : Math.floor(m / 60) + "g" + pad(m % 60); };
+const stName = id => ((S.settings.stations || []).find(x => x.id === id) || {}).name || "";
+
+async function dineLoad(force) {
+  if (S.offline) return;
+  const v = await api("GET", "/api/dine");
+  const sig = JSON.stringify(v);
+  if (!force && sig === S.dSig) return false;
+  S.dSig = sig; S.dine = Object.assign(v, { loaded: true });
+  if (S.dBill && !dBillOf(S.dBill)) S.dBill = ""; // đơn đã đóng ở máy khác
+  return true;
+}
+async function dineRefresh(force) {
+  try { if (await dineLoad(force) && S.view === "dine" && !sheetOpen()) VIEWS.dine(true); } catch (e) { if (!e.net) toast(e.message, true); }
+}
+setInterval(() => { if (S.view === "dine" && S.me && !document.hidden && !sheetOpen()) dineRefresh(); }, 3000);
+
+VIEWS.dine = function (soft) {
+  if (S.offline) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ. Sơ đồ bàn cần kết nối để các máy cùng thấy một đơn. Kết nối lại rồi thử.</div></div>`; return; }
+  if (!S.dine.loaded) { $("#main").innerHTML = `<div class="page"><div class="muted">Đang tải…</div></div>`; dineRefresh(true); return; }
+  if (S.dBill) return dOrder(soft); dMap();
+  if (!soft) dineRefresh(true);
+};
+
+/* ---------- sơ đồ bàn ---------- */
+function dMap() {
+  const D = S.dine, areas = D.areas;
+  if (S.dArea && !areas.some(a => a.id === S.dArea)) S.dArea = "";
+  const tbl = D.tables.filter(t => !S.dArea || t.areaId === S.dArea);
+  const take = D.bills.filter(b => !b.tableId);
+  const busy = D.tables.filter(t => dTableBill(t.id)).length;
+  const tile = t => {
+    const b = dTableBill(t.id), ar = areas.find(a => a.id === t.areaId);
+    const warn = b && (b.unprinted || []).length;
+    return `<button class="tbl ${b ? "busy" : ""}" data-act="dOpenTable" data-id="${esc(t.id)}"><b>${esc(t.name)}</b>
+      ${b ? `<span class="num">${money(dTotal(b))}</span><span class="ps">${b.guests ? b.guests + " khách · " : ""}${dAgo(b.opened)}${dUnsent(b) ? ` · <b style="color:var(--amber)">${fq(dUnsent(b))} chưa gửi</b>` : ""}</span>${warn ? `<span class="pill red">Chưa in phiếu</span>` : ""}`
+        : `<span class="ps">Trống${t.seats ? " · " + t.seats + " chỗ" : ""}</span>`}${!S.dArea && ar ? `<span class="ps" style="opacity:.6">${esc(ar.name)}</span>` : ""}</button>`;
+  };
+  $("#main").innerHTML = `<div class="page" style="max-width:none">
+    <div class="row" style="margin-bottom:10px"><h1 style="margin:0" class="grow">Sơ đồ bàn <small class="muted" style="font-size:14px;font-weight:500">${busy}/${D.tables.length} bàn có khách</small></h1>
+      <button class="btn pri" data-act="dTake">+ Đơn mang về</button></div>
+    <div class="chips" style="margin-bottom:12px"><button class="chip" aria-pressed="${!S.dArea}" data-act="dArea" data-id="">Tất cả</button>${areas.map(a => `<button class="chip" aria-pressed="${S.dArea === a.id}" data-act="dArea" data-id="${esc(a.id)}">${esc(a.name)}<span class="c">${D.tables.filter(t => t.areaId === a.id && dTableBill(t.id)).length}/${D.tables.filter(t => t.areaId === a.id).length}</span></button>`).join("")}</div>
+    ${take.length ? `<div class="lbl" style="margin:6px 0">Mang về</div><div class="tbls">${take.map(b => `<button class="tbl busy" data-act="dOpenBill" data-id="${esc(b.id)}"><b>${esc(b.code)}</b><span class="num">${money(dTotal(b))}</span><span class="ps">${dAgo(b.opened)}${dUnsent(b) ? " · " + fq(dUnsent(b)) + " chưa gửi" : ""}</span></button>`).join("")}</div>` : ""}
+    ${tbl.length ? `<div class="tbls">${tbl.map(tile).join("")}</div>` : `<div class="card" style="text-align:center">Chưa có bàn nào. ${can("manage") ? `<button class="btn pri" data-act="go" data-v="dinecfg">Thiết lập khu & bàn</button>` : "Nhờ quản lý thiết lập khu và bàn."}</div>`}</div>`;
+}
+ACT.dArea = b => { S.dArea = b.dataset.id; store.set("dArea", S.dArea); dMap(); };
+async function dOpen(tableId) {
+  const b = await run(() => api("POST", "/api/bills/open", { tableId }));
+  if (!b) return;
+  await dineLoad(true); S.dBill = b.id; S.dTab = "menu"; S.dQ = ""; render();
+}
+ACT.dOpenTable = b => dOpen(b.dataset.id);
+ACT.dTake = () => dOpen("");
+ACT.dOpenBill = b => { S.dBill = b.dataset.id; S.dTab = "menu"; render(); };
+ACT.dBack = () => { S.dBill = ""; dineRefresh(true); render(); };
+
+/* ---------- màn gọi món ---------- */
+function textHit(p, q) { const n = vnLower(q); return vnLower(p.name).includes(n) || vnLower(p.alias || "").includes(n); }
+function vnLower(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d"); }
+function dOrder(soft) {
+  const b = dBillOf(S.dBill); if (!b) { S.dBill = ""; return dMap(); }
+  const keepQ = soft && document.activeElement && document.activeElement.id === "dQ";
+  const groups = [...new Set([...S.products.values()].filter(p => !p.hidden).map(p => p.group || "Khác"))].sort();
+  const items = [...S.products.values()].filter(p => !p.hidden && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
+  const un = b.lines.filter(l => l.qty - l.sent > 1e-9).length, tot = dTotal(b);
+  const lines = b.lines.map(l => `<div class="dl ${l.sent >= l.qty ? "sent" : ""}"><div class="grow" data-act="dLine" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.note ? `<div class="ps">→ ${esc(l.note)}</div>` : ""}
+      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.sent >= l.qty ? ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}</span>` : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
+      <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
+      <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
+  $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
+    <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button><div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
+      <div class="chips" style="margin:8px 0"><button class="chip" aria-pressed="${!S.dGroup}" data-act="dGroup" data-g="">Tất cả</button>${groups.map(g => `<button class="chip" aria-pressed="${S.dGroup === g}" data-act="dGroup" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+      <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
+    <aside class="dbill"><div class="dhead"><div class="grow"><b style="font-size:18px">${esc(b.tableName)}</b> <span class="ps">${esc(b.areaName || "")} · ${esc(b.code)} · ${dAgo(b.opened)}</span></div>
+      <button class="btn sm" data-act="dGuests">${b.guests || 0} khách</button><button class="btn sm" data-act="dMore">⋯</button></div>
+      ${(b.unprinted || []).length ? `<div class="warnbar">Phiếu ${(b.unprinted || []).map(stName).join(", ")} chưa in được. <button class="btn sm" data-act="dReprintAll">In lại</button></div>` : ""}
+      <div class="dlines">${lines}</div>
+      <div class="dfoot"><div class="row"><span class="grow">Tạm tính</span><b class="num" style="font-size:20px">${money(tot)}</b></div>
+        <div class="row" style="flex-wrap:wrap"><button class="btn grow" data-act="dPre" ${tot ? "" : "disabled"}>${icon("print")} Tạm tính</button>
+        <button class="btn grow ${un ? "pri" : ""}" data-act="dSend" ${un ? "" : "disabled"}>Gửi bếp/bar${un ? " (" + un + " món)" : ""}</button>
+        <button class="btn grow pri" data-act="dPay" ${tot ? "" : "disabled"}>Thanh toán</button></div></div></aside>
+    <div class="dswitch"><button data-act="dTabSet" data-t="menu" aria-pressed="${S.dTab === "menu"}">Thực đơn</button><button data-act="dTabSet" data-t="bill" aria-pressed="${S.dTab === "bill"}">Đơn ${b.lines.length ? "(" + b.lines.length + ")" : ""} · ${money(tot)}</button></div></div>`;
+  if (keepQ) { const e = $("#dQ"); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
+}
+document.addEventListener("input", e => { if (e.target.id === "dQ") { S.dQ = e.target.value; clearTimeout(dOrder._t); dOrder._t = setTimeout(() => { if (S.dBill) dOrder(true); }, 120); } });
+ACT.dGroup = b => { S.dGroup = b.dataset.g; dOrder(); };
+ACT.dTabSet = b => { S.dTab = b.dataset.t; dOrder(); };
+
+async function dEdit(ops, extra) {
+  const b = await run(() => api("POST", `/api/bills/${S.dBill}/edit`, Object.assign({ ops: ops || [] }, extra || {})));
+  if (b) { await dineLoad(true); if (S.view === "dine") VIEWS.dine(true); }
+  return b;
+}
+ACT.dAdd = el => {
+  const p = S.products.get(el.dataset.id); if (!p) return;
+  if (p.weighed) return dWeighSheet(p);
+  dEdit([{ op: "add", pid: p.id, qty: 1 }]);
+};
+function dWeighSheet(p) {
+  openSheet(`<div class="sheet-h"><h2>${esc(p.name)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <form id="dwForm" class="stack"><div class="grid2"><div class="field"><label for="dw-q">Số lượng (${esc(p.unit || "")})</label><input id="dw-q" class="in num" inputmode="decimal" value="1"></div>
+    <div class="field"><label for="dw-p">Giá hôm nay (đ/${esc(p.unit || "")})</label><input id="dw-p" class="in num" inputmode="numeric" value="${p.price ? fmt(p.price) : ""}"></div></div>
+    <div class="field"><label for="dw-n">Ghi chú cho bếp</label><input id="dw-n" class="in" placeholder="vd hấp sả, ít cay"></div>
+    <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri">Thêm vào đơn</button></div></form>`, { focus: "#dw-q" });
+  $("#dwForm").onsubmit = async e => {
+    e.preventDefault();
+    const qty = parseQty($("#dw-q").value), price = parseMoney($("#dw-p").value);
+    if (!(qty > 0)) return toast("Nhập số lượng", true); if (!(price > 0)) return toast("Nhập giá hôm nay", true);
+    if (await dEdit([{ op: "add", pid: p.id, qty, price, note: $("#dw-n").value }])) closeSheet();
+  };
+}
+ACT.dQty = el => {
+  const b = dBillOf(S.dBill), l = b && b.lines.find(x => x.id === el.dataset.id); if (!l) return;
+  const nq = r3(l.qty + (+el.dataset.d)); if (nq < 0) return;
+  if (nq < l.sent) return dReasonSheet(l, nq);
+  dEdit([{ op: "qty", line: l.id, qty: nq }]);
+};
+function dReasonSheet(l, nq) {
+  openSheet(`<div class="sheet-h"><h2>Hủy / trả món</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <p style="margin:0"><b>${esc(l.name)}</b> đã gửi xuống ${esc(stName(l.station) || "bếp/bar")}. Giảm từ ${fq(l.qty)} còn ${fq(nq)}; bếp sẽ nhận phiếu HỦY MÓN.</p>
+    <form id="drForm" class="stack"><div class="chips">${["Khách đổi ý", "Món ra chậm", "Bếp hết món", "Làm sai món", "Khách trả lại"].map(t => `<button type="button" class="chip" data-act="dReasonPick" data-t="${t}">${t}</button>`).join("")}</div>
+    <div class="field"><label for="dr-r">Lý do *</label><input id="dr-r" class="in" required></div>
+    <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="close">Không hủy</button><button class="btn danger">Hủy món</button></div></form>`, { focus: "#dr-r" });
+  $("#drForm").onsubmit = async e => { e.preventDefault(); if (await dEdit([{ op: "qty", line: l.id, qty: nq, reason: $("#dr-r").value }])) closeSheet(); };
+}
+ACT.dReasonPick = b => { $("#dr-r").value = b.dataset.t; };
+ACT.dLine = el => {
+  const b = dBillOf(S.dBill), l = b && b.lines.find(x => x.id === el.dataset.id); if (!l) return;
+  const p = S.products.get(l.pid), pr = (p && p.weighed) || canEditPrice();
+  openSheet(`<div class="sheet-h"><h2>${esc(l.name)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <form id="dlForm" class="stack"><div class="grid2"><div class="field"><label for="dl-q">Số lượng (${esc(l.unit || "")})</label><input id="dl-q" class="in num" inputmode="decimal" value="${fq(l.qty)}"></div>
+    <div class="field"><label for="dl-p">Giá</label><input id="dl-p" class="in num" inputmode="numeric" value="${fmt(l.price)}" ${pr ? "" : "disabled"}></div></div>
+    <div class="field"><label for="dl-n">Ghi chú cho bếp</label><input id="dl-n" class="in" value="${esc(l.note || "")}" ${l.sent ? "disabled" : ""} placeholder="vd không hành, ít đá"></div>
+    ${l.sent ? `<div class="ps">Món đã gửi nên không sửa được ghi chú. Muốn đổi: giảm số lượng (kèm lý do) rồi gọi lại.</div>` : ""}
+    <div class="row"><button type="button" class="btn danger" data-act="dLineDel" data-id="${esc(l.id)}">Xóa món</button><span class="grow"></span><button type="button" class="btn" data-act="close">Đóng</button><button class="btn pri">Lưu</button></div></form>`);
+  $("#dlForm").onsubmit = async e => {
+    e.preventDefault();
+    const nq = parseQty($("#dl-q").value), np = parseMoney($("#dl-p").value), ops = [];
+    if (nq < l.sent) { closeSheet(); return dReasonSheet(l, nq); }
+    if (pr && np !== l.price) ops.push({ op: "price", line: l.id, price: np });
+    if (!l.sent && $("#dl-n").value.trim() !== (l.note || "")) ops.push({ op: "note", line: l.id, note: $("#dl-n").value });
+    if (nq !== l.qty) ops.push({ op: "qty", line: l.id, qty: nq });
+    if (!ops.length || await dEdit(ops)) closeSheet();
+  };
+};
+ACT.dLineDel = el => {
+  const b = dBillOf(S.dBill), l = b && b.lines.find(x => x.id === el.dataset.id); if (!l) return;
+  closeSheet(); if (l.sent > 0) return dReasonSheet(l, 0); dEdit([{ op: "qty", line: l.id, qty: 0 }]);
+};
+ACT.dSend = async () => {
+  const b = await run(() => api("POST", `/api/bills/${S.dBill}/send`, {}), "Đã gửi xuống bếp/bar");
+  if (b) { await dineLoad(true); VIEWS.dine(true); }
+};
+ACT.dReprintAll = async () => {
+  const b = dBillOf(S.dBill); if (!b) return;
+  for (const st of b.unprinted || []) await run(() => api("POST", `/api/bills/${b.id}/reprint`, { station: st }), "Đang in lại phiếu " + stName(st));
+  setTimeout(() => dineRefresh(true), 4000);
+};
+ACT.dGuests = () => {
+  const b = dBillOf(S.dBill);
+  openSheet(`<div class="sheet-h"><h2>Số khách</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="dgForm" class="stack"><input id="dg-n" class="in num" inputmode="numeric" value="${b.guests || ""}"><div class="row"><span class="grow"></span><button class="btn pri">Lưu</button></div></form>`, { focus: "#dg-n" });
+  $("#dgForm").onsubmit = async e => { e.preventDefault(); if (await dEdit([], { guests: Math.max(0, Math.floor(parseQty($("#dg-n").value))) })) closeSheet(); };
+};
+ACT.dPre = () => {
+  const b = dBillOf(S.dBill); if (!b) return;
+  const st = S.settings;
+  printHtml(`<div class="${st.paper === "58" ? "rc p58" : "rc"}"><div class="c shop">${esc(st.shopName || "")}</div><div class="c big">TẠM TÍNH</div><div class="c big">${esc(b.tableName)}</div><div class="c">${esc(b.code)} · ${dt(Date.now())}</div><hr>
+    <table>${b.lines.map(l => `<tr><td colspan="3">${esc(l.name)}</td></tr><tr><td>${fq(l.qty)} ${esc(l.unit || "")} x ${fmt(l.price)}</td><td></td><td class="r">${fmt(l.qty * l.price)}</td></tr>`).join("")}</table><hr>
+    <table><tr><td class="big">TỔNG</td><td class="r big">${fmt(dTotal(b))}</td></tr></table><hr><div class="c">Phiếu tạm tính, chưa phải hóa đơn</div></div>`);
+};
+
+/* ---------- chuyển / gộp / hủy ---------- */
+ACT.dMore = () => {
+  const b = dBillOf(S.dBill);
+  openSheet(`<div class="sheet-h"><h2>${esc(b.tableName)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><div class="stack">
+    ${b.tableId ? `<button class="btn" data-act="dMove">Chuyển / gộp sang bàn khác</button>` : ""}
+    <button class="btn" data-act="dNote">Ghi chú đơn${b.note ? ": " + esc(b.note) : ""}</button>
+    <button class="btn" data-act="dCust">Khách hàng${b.custId && S.customers.get(b.custId) ? ": " + esc(S.customers.get(b.custId).name) : ""}</button>
+    ${(S.settings.stations || []).filter(t => b.lines.some(l => l.station === t.id && l.sent)).map(t => `<button class="btn" data-act="dReprint" data-st="${esc(t.id)}">${icon("print")} In lại phiếu ${esc(t.name)}</button>`).join("")}
+    <details><summary class="btn">Lịch sử đơn</summary><div class="ps" style="padding:8px">${(b.log || []).slice().reverse().map(x => `${new Date(x.time).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${esc(x.staff)}: ${esc(x.text)}`).join("<br>")}</div></details>
+    <button class="btn danger" data-act="dCancel">Hủy đơn</button></div>`);
+};
+ACT.dReprint = async el => { closeSheet(); await run(() => api("POST", `/api/bills/${S.dBill}/reprint`, { station: el.dataset.st }), "Đang in lại phiếu"); };
+ACT.dNote = () => {
+  const b = dBillOf(S.dBill);
+  openSheet(`<div class="sheet-h"><h2>Ghi chú đơn</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="dnForm" class="stack"><input id="dn-t" class="in" value="${esc(b.note || "")}"><div class="row"><span class="grow"></span><button class="btn pri">Lưu</button></div></form>`, { focus: "#dn-t" });
+  $("#dnForm").onsubmit = async e => { e.preventDefault(); if (await dEdit([], { note: $("#dn-t").value })) closeSheet(); };
+};
+ACT.dCust = () => {
+  const b = dBillOf(S.dBill), cs = [...S.customers.values()].sort((a, c) => a.name.localeCompare(c.name, "vi"));
+  openSheet(`<div class="sheet-h"><h2>Khách hàng</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="dcForm" class="stack"><select id="dc-c" class="in"><option value="">Khách lẻ</option>${cs.map(c => `<option value="${esc(c.id)}" ${b.custId === c.id ? "selected" : ""}>${esc(c.name)}${c.phone ? " · " + esc(c.phone) : ""}</option>`).join("")}</select><div class="row"><span class="grow"></span><button class="btn pri">Lưu</button></div></form>`);
+  $("#dcForm").onsubmit = async e => { e.preventDefault(); if (await dEdit([], { custId: $("#dc-c").value })) closeSheet(); };
+};
+ACT.dMove = () => {
+  const b = dBillOf(S.dBill), D = S.dine;
+  openSheet(`<div class="sheet-h"><h2>Chuyển ${esc(b.tableName)} sang…</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <div class="ps" style="margin-bottom:8px">Bàn đang có khách sẽ được gộp đơn.</div>
+    ${D.areas.map(a => `<div class="lbl">${esc(a.name)}</div><div class="tbls">${D.tables.filter(t => t.areaId === a.id && t.id !== b.tableId).map(t => { const o = dTableBill(t.id); return `<button class="tbl ${o ? "busy" : ""}" data-act="dMoveTo" data-id="${esc(t.id)}"><b>${esc(t.name)}</b><span class="ps">${o ? "Gộp · " + money(dTotal(o)) : "Trống"}</span></button>`; }).join("")}</div>`).join("")}`, { wide: true });
+};
+ACT.dMoveTo = async el => {
+  const b = await run(() => api("POST", `/api/bills/${S.dBill}/move`, { tableId: el.dataset.id }), "Đã chuyển bàn");
+  if (b) { closeSheet(); await dineLoad(true); S.dBill = b.id; render(); }
+};
+ACT.dCancel = () => {
+  const b = dBillOf(S.dBill), sent = b.lines.some(l => l.sent > 0);
+  openSheet(`<div class="sheet-h"><h2>Hủy đơn ${esc(b.tableName)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <form id="dcnForm" class="stack"><p style="margin:0">${sent ? "Đơn đã có món gửi xuống bếp/bar, bếp sẽ nhận phiếu hủy. Chỉ quản lý được hủy cả đơn." : "Đơn chưa gửi món nào, hủy là xóa luôn."}</p>
+    <div class="field"><label for="dcn-r">Lý do ${sent ? "*" : ""}</label><input id="dcn-r" class="in" ${sent ? "required" : ""}></div>
+    <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="close">Không</button><button class="btn danger">Hủy đơn</button></div></form>`, { focus: "#dcn-r" });
+  $("#dcnForm").onsubmit = async e => { e.preventDefault(); const r = await run(() => api("POST", `/api/bills/${S.dBill}/cancel`, { reason: $("#dcn-r").value }), "Đã hủy đơn"); if (r) { closeSheet(); S.dBill = ""; await dineLoad(true); render(); } };
+};
+
+/* ---------- thanh toán / tách bill ---------- */
+S.dPay = null;
+ACT.dPay = () => {
+  const b = dBillOf(S.dBill); if (!b) return;
+  S.dPay = { cid: uid(), sel: Object.fromEntries(b.lines.map(l => [l.id, l.qty])), method: "cash", given: "", bank: "", disc: "", cust: b.custId || "" };
+  dPaySheet();
+};
+function dPayCalc() {
+  const b = dBillOf(S.dBill), P = S.dPay;
+  const sub = Math.round(b.lines.reduce((a, l) => a + (P.sel[l.id] || 0) * l.price, 0));
+  const disc = Math.min(parseMoney(P.disc), sub), total = sub - disc;
+  return { sub, disc, total, all: b.lines.every(l => (P.sel[l.id] || 0) === l.qty) };
+}
+function dPaySheet() {
+  const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc();
+  const cs = [...S.customers.values()].sort((a, d) => a.name.localeCompare(d.name, "vi"));
+  const given = parseMoney(P.given), bank = parseMoney(P.bank);
+  const need = P.method === "mix" ? Math.max(0, c.total - bank) : c.total;
+  openSheet(`<div class="sheet-h"><h2>Thanh toán ${esc(b.tableName)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <div class="stack"><div class="row"><b class="grow">Chọn món thanh toán đợt này</b><button class="btn sm" data-act="dPayAll">${c.all ? "Bỏ chọn hết" : "Chọn hết"}</button></div>
+    <div class="dpl">${b.lines.map(l => { const q = P.sel[l.id] || 0; return `<div class="row"><label class="check grow"><input type="checkbox" data-in="dpc" data-id="${esc(l.id)}" ${q > 0 ? "checked" : ""}> ${esc(l.name)} <span class="ps">${money(l.price)}</span></label>
+      <div class="qty"><button class="btn sm" data-act="dPayQ" data-id="${esc(l.id)}" data-d="-1">−</button><b class="num" style="min-width:34px;text-align:center">${fq(q)}/${fq(l.qty)}</b><button class="btn sm" data-act="dPayQ" data-id="${esc(l.id)}" data-d="1">+</button></div><span class="num r" style="width:84px">${fmt(q * l.price)}</span></div>`; }).join("")}</div>
+    <div class="grid2"><div class="field"><label for="dp-disc">Giảm giá (đ)</label><input id="dp-disc" class="in num" inputmode="numeric" data-in="dpf" data-f="disc" value="${esc(P.disc)}"></div>
+    <div class="field"><label>Phải thu</label><div class="num" style="font-size:26px;font-weight:700">${money(c.total)}</div></div></div>
+    <div class="chips">${[["cash", "Tiền mặt"], ["bank", "Chuyển khoản"], ["mix", "Tiền mặt + CK"], ["debt", "Ghi nợ"]].map(([k, t]) => `<button class="chip" aria-pressed="${P.method === k}" data-act="dPayM" data-m="${k}">${t}</button>`).join("")}</div>
+    ${P.method === "mix" ? `<div class="field"><label for="dp-bank">Phần chuyển khoản (đ)</label><input id="dp-bank" class="in num" inputmode="numeric" data-in="dpf" data-f="bank" value="${esc(P.bank)}"></div>` : ""}
+    ${P.method === "cash" || P.method === "mix" ? `<div class="field"><label for="dp-given">Khách đưa tiền mặt (đ) — cần ${money(need)}</label><input id="dp-given" class="in num" inputmode="numeric" data-in="dpf" data-f="given" value="${esc(P.given)}" placeholder="${fmt(need)}"><div class="ps" id="dpChange">${given > need ? "Thối lại " + money(given - need) : ""}</div></div>` : ""}
+    ${P.method === "debt" || P.cust ? `<div class="field"><label for="dp-cust">Khách hàng${P.method === "debt" ? " *" : ""}</label><select id="dp-cust" class="in" data-in="dpf" data-f="cust"><option value="">Khách lẻ</option>${cs.map(x => `<option value="${esc(x.id)}" ${P.cust === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : `<button class="btn sm" data-act="dPayCust">+ Gắn khách hàng</button>`}
+    <div class="row"><span class="grow"></span><button class="btn" data-act="close">Đóng</button><button class="btn pri" data-act="dPayGo" ${c.total > 0 ? "" : "disabled"}>${c.all ? "Thu " : "Tách bill, thu "}${money(c.total)}</button></div></div>`, { wide: true });
+}
+ON_INPUT.dpf = el => { S.dPay[el.dataset.f] = el.value; if (el.dataset.f === "given" || el.dataset.f === "bank") { const c = dPayCalc(), need = S.dPay.method === "mix" ? Math.max(0, c.total - parseMoney(S.dPay.bank)) : c.total, g = parseMoney(S.dPay.given); const e = $("#dpChange"); if (e) e.textContent = g > need ? "Thối lại " + money(g - need) : ""; } };
+ON_CHANGE.dpf = el => { if (el.dataset.f === "disc") { S.dPay.disc = el.value; dPaySheet(); } };
+ON_CHANGE.dpc = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = el.checked ? l.qty : 0; dPaySheet(); };
+ACT.dPayQ = el => { const b = dBillOf(S.dBill), l = b.lines.find(x => x.id === el.dataset.id); S.dPay.sel[l.id] = Math.min(l.qty, Math.max(0, r3((S.dPay.sel[l.id] || 0) + (+el.dataset.d)))); dPaySheet(); };
+ACT.dPayAll = () => { const b = dBillOf(S.dBill), all = dPayCalc().all; b.lines.forEach(l => S.dPay.sel[l.id] = all ? 0 : l.qty); dPaySheet(); };
+ACT.dPayM = el => { S.dPay.method = el.dataset.m; if (el.dataset.m === "debt" && !S.dPay.cust) S.dPay.cust = ""; dPaySheet(); };
+ACT.dPayCust = () => { S.dPay.cust = S.dPay.cust || ""; S.dPay.showCust = true; const b = dBillOf(S.dBill); S.dPay.cust = b.custId || "_"; dPaySheet(); };
+ACT.dPayGo = async () => {
+  const b = dBillOf(S.dBill), P = S.dPay, c = dPayCalc();
+  const lines = b.lines.filter(l => (P.sel[l.id] || 0) > 0).map(l => ({ line: l.id, qty: P.sel[l.id] }));
+  if (!lines.length) return toast("Chưa chọn món nào", true);
+  const cust = P.cust === "_" ? "" : P.cust;
+  if (P.method === "debt" && !cust) return toast("Chọn khách hàng để ghi nợ", true);
+  const need = P.method === "mix" ? c.total - parseMoney(P.bank) : c.total;
+  if (P.method === "mix" && (parseMoney(P.bank) <= 0 || parseMoney(P.bank) > c.total)) return toast("Nhập phần chuyển khoản nhỏ hơn tổng", true);
+  const body = { cid: P.cid, lines: c.all ? [] : lines, disc: c.disc, method: P.method, given: P.method === "cash" || P.method === "mix" ? (parseMoney(P.given) || need) : 0, bankPart: P.method === "mix" ? parseMoney(P.bank) : 0, custId: cust };
+  const r = await run(() => api("POST", `/api/bills/${b.id}/pay`, body));
+  if (!r) return;
+  closeSheet(); S.lastSale = r.invoice; await dineLoad(true);
+  if (r.bill.status !== "open") S.dBill = "";
+  toast("Đã thu " + money(r.invoice.total) + (r.bill.status === "open" ? " · còn " + money(dTotal(r.bill)) : ""));
+  try { printHtml(receiptHtml(r.invoice)); } catch (e) {}
+  render();
+};
+
+/* ---------- cài đặt khu, bàn, trạm in ---------- */
+VIEWS.dinecfg = async function () {
+  $("#main").innerHTML = `<div class="page"><h1>Khu, bàn & trạm in</h1><div id="dcfg" class="stack"><div class="muted">Đang tải…</div></div></div>`;
+  try { await dineLoad(true); } catch (e) { return toast(e.message, true); }
+  const D = S.dine, st = S.settings.stations || [];
+  $("#dcfg").innerHTML = `<div class="card stack"><div class="row"><h2 class="grow" style="margin:0">Khu / tầng</h2><button class="btn sm pri" data-act="dcArea">+ Thêm khu</button></div>
+    ${D.areas.map(a => { const ts = D.tables.filter(t => t.areaId === a.id); return `<div class="card stack" style="margin:0"><div class="row"><b class="grow">${esc(a.name)} <span class="ps">${ts.length} bàn</span></b><button class="btn sm" data-act="dcArea" data-id="${esc(a.id)}">Đổi tên</button><button class="btn sm" data-act="dcBulk" data-id="${esc(a.id)}">+ Thêm nhiều bàn</button><button class="btn sm danger" data-act="dcAreaDel" data-id="${esc(a.id)}" data-confirm="Bấm lần nữa để xóa">Xóa khu</button></div>
+      <div class="chips" style="flex-wrap:wrap">${ts.map(t => `<span class="chip">${esc(t.name)}${t.seats ? `<span class="c">${t.seats}</span>` : ""} <button class="x" style="width:auto;padding:0 4px" data-act="dcTbl" data-id="${esc(t.id)}" aria-label="Sửa">✎</button><button class="x" style="width:auto;padding:0 4px" data-act="dcTblDel" data-id="${esc(t.id)}" aria-label="Xóa">×</button></span>`).join("") || '<span class="ps">Chưa có bàn</span>'}</div></div>`; }).join("") || '<div class="ps">Thêm khu đầu tiên, ví dụ "Tầng 1", "Sân vườn", "Phòng VIP".</div>'}</div>
+    <div class="card stack"><h2 style="margin:0">Trạm chế biến & máy in phiếu</h2><div class="ps">Mỗi món chọn một trạm (trong form Hàng hóa). Khi gửi món, phiếu tự in ra máy in của trạm đó. Không chọn máy in thì trạm không in.</div>
+      <div id="stList" class="stack">${st.map((t, i) => dcStRow(t, i)).join("")}</div>
+      <div class="row"><button class="btn sm" data-act="dcStAdd">+ Thêm trạm (vd Quầy bia, Nướng)</button><span class="grow"></span></div>
+      <label class="check"><input type="checkbox" id="dc-auto" ${S.settings.autoSend ? "checked" : ""}> Tự gửi món xuống bếp/bar ngay khi gọi (không cần bấm Gửi)</label>
+      <div class="row"><span class="grow"></span><button class="btn pri" data-act="dcStSave">Lưu trạm in</button></div></div>`;
+  const r = await api("GET", "/api/printers").catch(() => null);
+  window._prn = r && r.supported ? r.printers : null;
+  document.querySelectorAll("#stList select[data-f=printer]").forEach(sel => { const cur = sel.dataset.cur; sel.innerHTML = dcPrnOpts(cur); });
+};
+const dcPrnOpts = cur => `<option value="">Không in</option>` + (window._prn || []).map(n => `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("") + (cur && !(window._prn || []).includes(cur) ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : "");
+const dcStRow = (t, i) => `<div class="grid3" style="grid-template-columns:1fr 1.4fr 90px 30px;align-items:end" data-st="${esc(t.id || "")}"><div class="field"><label>Tên trạm</label><input class="in sm" data-f="name" value="${esc(t.name)}"></div>
+  <div class="field"><label>Máy in</label><select class="in sm" data-f="printer" data-cur="${esc(t.printer || "")}">${dcPrnOpts(t.printer || "")}</select></div>
+  <div class="field"><label>Khổ</label><select class="in sm" data-f="paper"><option value="80" ${t.paper !== "58" ? "selected" : ""}>80mm</option><option value="58" ${t.paper === "58" ? "selected" : ""}>58mm</option></select></div>
+  <button class="x" data-act="dcStDel" aria-label="Bỏ">×</button></div>`;
+const dcStRead = () => [...document.querySelectorAll("#stList [data-st]")].map(r => ({ id: r.dataset.st, name: r.querySelector("[data-f=name]").value, printer: r.querySelector("[data-f=printer]").value, paper: r.querySelector("[data-f=paper]").value }));
+ACT.dcStAdd = () => { $("#stList").insertAdjacentHTML("beforeend", dcStRow({ id: "", name: "", paper: "80" })); };
+ACT.dcStDel = el => el.closest("[data-st]").remove();
+ACT.dcStSave = async () => {
+  if (await run(() => api("POST", "/api/stations", { stations: dcStRead(), autoSend: $("#dc-auto").checked }), "Đã lưu trạm in")) await refresh(true);
+};
+ACT.dcArea = el => {
+  const a = el.dataset.id && S.dine.areas.find(x => x.id === el.dataset.id);
+  openSheet(`<div class="sheet-h"><h2>${a ? "Đổi tên khu" : "Khu mới"}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="daForm" class="stack"><input id="da-n" class="in" required placeholder="vd Tầng 1, Sân vườn" value="${esc(a ? a.name : "")}"><div class="row"><span class="grow"></span><button class="btn pri">Lưu</button></div></form>`, { focus: "#da-n" });
+  $("#daForm").onsubmit = async e => { e.preventDefault(); if (await run(() => api("POST", "/api/areas", { id: a ? a.id : "", name: $("#da-n").value, order: a ? a.order : S.dine.areas.length + 1 }))) { closeSheet(); VIEWS.dinecfg(); } };
+};
+ACT.dcAreaDel = async el => { if (await run(() => api("DELETE", "/api/areas/" + el.dataset.id), "Đã xóa khu")) VIEWS.dinecfg(); };
+ACT.dcBulk = el => {
+  openSheet(`<div class="sheet-h"><h2>Thêm nhiều bàn</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="dbForm" class="stack"><div class="grid2"><div class="field"><label>Tiền tố</label><input id="db-p" class="in" value="Bàn"></div><div class="field"><label>Bắt đầu từ số</label><input id="db-f" class="in num" inputmode="numeric" value="1"></div><div class="field"><label>Số lượng bàn</label><input id="db-c" class="in num" inputmode="numeric" value="10"></div><div class="field"><label>Số chỗ mỗi bàn</label><input id="db-s" class="in num" inputmode="numeric" value="4"></div></div><div class="row"><span class="grow"></span><button class="btn pri">Tạo bàn</button></div></form>`);
+  $("#dbForm").onsubmit = async e => { e.preventDefault(); if (await run(() => api("POST", "/api/tables/bulk", { areaId: el.dataset.id, prefix: $("#db-p").value, from: +$("#db-f").value, count: +$("#db-c").value, seats: +$("#db-s").value }), "Đã tạo bàn")) { closeSheet(); VIEWS.dinecfg(); } };
+};
+ACT.dcTbl = el => {
+  const t = S.dine.tables.find(x => x.id === el.dataset.id); if (!t) return;
+  openSheet(`<div class="sheet-h"><h2>Sửa bàn</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><form id="dtForm" class="stack"><div class="grid2"><div class="field"><label>Tên bàn</label><input id="dt-n" class="in" required value="${esc(t.name)}"></div><div class="field"><label>Số chỗ</label><input id="dt-s" class="in num" inputmode="numeric" value="${t.seats || ""}"></div></div>
+    <div class="field"><label>Khu</label><select id="dt-a" class="in">${S.dine.areas.map(a => `<option value="${esc(a.id)}" ${a.id === t.areaId ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div><div class="row"><span class="grow"></span><button class="btn pri">Lưu</button></div></form>`);
+  $("#dtForm").onsubmit = async e => { e.preventDefault(); if (await run(() => api("POST", "/api/tables", Object.assign({}, t, { name: $("#dt-n").value, seats: +$("#dt-s").value || 0, areaId: $("#dt-a").value })))) { closeSheet(); VIEWS.dinecfg(); } };
+};
+ACT.dcTblDel = async el => { if (await run(() => api("DELETE", "/api/tables/" + el.dataset.id), "Đã xóa bàn")) VIEWS.dinecfg(); };

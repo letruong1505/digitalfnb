@@ -1,4 +1,4 @@
-/* Digital Shop — màn hình bán hàng: nhiều hóa đơn chờ, mã vạch, đơn vị quy đổi, VietQR, in */
+/* Digital FnB — màn hình bán hàng: nhiều hóa đơn chờ, mã vạch, đơn vị quy đổi, VietQR, in */
 "use strict";
 S.tabs = store.get("tabs", null) || [];
 S.tabIdx = store.get("tabIdx", 0);

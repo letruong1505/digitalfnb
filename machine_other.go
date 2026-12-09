@@ -22,7 +22,7 @@ func platformMachineRaw() string {
 func trialMarkPath() string {
 	d, err := os.UserConfigDir()
 	if err != nil { return "" }
-	return filepath.Join(d, "NamLinhGroup", "digitalshop-t0")
+	return filepath.Join(d, "NamLinhGroup", "digitalfnb-t0")
 }
 
 func trialMarkGet() int64 {

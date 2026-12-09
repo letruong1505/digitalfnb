@@ -41,7 +41,7 @@ func platformMachineRaw() string {
 	return "win|" + strings.ToLower(guid) + "|" + strconv.FormatUint(uint64(ser), 16)
 }
 
-const trialKey = `HKCU\Software\NamLinhGroup\DigitalShop`
+const trialKey = `HKCU\Software\NamLinhGroup\DigitalFnB`
 
 func trialMarkGet() int64 {
 	v := regValue(regQuery(trialKey, "/v", "t0"), "t0")

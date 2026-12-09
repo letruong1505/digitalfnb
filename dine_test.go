@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDineFlow(t *testing.T) {
 	db, err := OpenDB(t.TempDir())
@@ -133,5 +136,15 @@ func TestDineFlow(t *testing.T) {
 func TestNaturalLess(t *testing.T) {
 	if !naturalLess("Bàn 2", "Bàn 10") || naturalLess("Bàn 10", "Bàn 2") {
 		t.Fatal()
+	}
+}
+
+func TestTicketHTML(t *testing.T) {
+	j := ticketJob{Kind: "cancel", Table: "SV 1", Area: "Sân vườn", Staff: "Lan", Guests: 3, Time: nowMs(), Lines: []ticketLine{{Name: "Ghẹ <hấp>", Unit: "kg", Note: "ít cay", Qty: 1.2}}}
+	h := ticketHTML(j, &Station{Name: "Bếp"})
+	for _, w := range []string{"HỦY MÓN", "SV 1", "BẾP", "Ghẹ &lt;hấp&gt;", "ít cay", "1,2"} {
+		if !strings.Contains(h, w) {
+			t.Fatalf("thiếu %q trong %s", w, h)
+		}
 	}
 }

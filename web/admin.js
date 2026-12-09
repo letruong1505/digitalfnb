@@ -1,4 +1,4 @@
-/* Digital Shop — khách hàng, nhà cung cấp, sổ quỹ, báo cáo, combo, nhập dữ liệu, cài đặt */
+/* Digital FnB — khách hàng, nhà cung cấp, sổ quỹ, báo cáo, combo, nhập dữ liệu, cài đặt */
 "use strict";
 
 /* ================= KHÁCH HÀNG (sổ nợ) ================= */
@@ -717,7 +717,7 @@ function impResultHtml() {
 VIEWS.settings = function () {
   const st = S.settings, own = isAdmin();
   const lan = S.lan[0] || "";
-  $("#main").innerHTML = `<div class="page" style="max-width:980px"><div class="head"><h1>Cài đặt</h1><span class="ps">Digital Shop ${esc(S.appVersion || "")}</span></div>
+  $("#main").innerHTML = `<div class="page" style="max-width:980px"><div class="head"><h1>Cài đặt</h1><span class="ps">Digital FnB ${esc(S.appVersion || "")}</span></div>
   ${own ? `<div class="card stack" style="margin-bottom:14px"><h2>Bản quyền</h2><div id="licBox" class="stack"><div class="ps">Đang tải…</div></div></div>
   <form id="setForm" class="stack">
     <div class="card stack"><h2>Cửa hàng</h2><div class="grid2">
@@ -760,7 +760,7 @@ VIEWS.settings = function () {
       <p class="ps" style="margin:0">Màn hình thứ hai cắm vào máy tính tiền, hoặc máy tính bảng / điện thoại cũ đặt ở quầy, hiện tổng tiền và mã QR cho khách quét.</p>
       <div class="row"><button class="btn" data-act="dispMenu">Cài màn hình khách</button>${isAdmin() ? `<button class="btn ghost sm" data-act="dispKey" data-confirm="Bấm lần nữa: màn hình cũ sẽ phải mở lại">Đổi mã màn hình</button>` : ""}</div></div>
     <div class="card stack" style="margin-top:14px"><h2>Dùng trên điện thoại / máy khác</h2>
-      ${lan ? `<div class="grid2" style="align-items:center"><div class="stack"><p style="margin:0">Điện thoại hoặc máy tính khác <b>bắt cùng wifi</b> với máy này, mở trình duyệt và vào:</p>${S.lan.map(u => `<div class="acct num" style="font-size:20px;font-weight:800;user-select:all">${esc(u)}</div>`).join("")}<p class="ps" style="margin:0">Lần đầu mở phần mềm, Windows có thể hỏi về tường lửa: chọn <b>Cho phép (Allow)</b>. Máy tính chính phải luôn bật Digital Shop.</p></div>
+      ${lan ? `<div class="grid2" style="align-items:center"><div class="stack"><p style="margin:0">Điện thoại hoặc máy tính khác <b>bắt cùng wifi</b> với máy này, mở trình duyệt và vào:</p>${S.lan.map(u => `<div class="acct num" style="font-size:20px;font-weight:800;user-select:all">${esc(u)}</div>`).join("")}<p class="ps" style="margin:0">Lần đầu mở phần mềm, Windows có thể hỏi về tường lửa: chọn <b>Cho phép (Allow)</b>. Máy tính chính phải luôn bật Digital FnB.</p></div>
         <div style="display:grid;place-items:center;gap:6px"><div style="width:170px;background:#fff;padding:6px;border-radius:8px">${qrSvg(lan)}</div><span class="ps">Quét bằng camera điện thoại để mở</span></div></div>` : `<p class="ps" style="margin:0">Máy này chưa kết nối mạng nội bộ (wifi/LAN).</p>`}</div>
     ${own ? `<div class="card stack" style="margin-top:14px"><h2>Xem từ xa (Tailscale)</h2>
       <p class="ps" style="margin:0">Xem doanh thu, tồn kho từ nhà hoặc khi đi xa mà <b>không cần mở cổng modem</b>. Cài Tailscale (miễn phí) trên máy tính này và trên điện thoại, đăng nhập cùng một tài khoản.</p>
@@ -787,7 +787,7 @@ VIEWS.settings = function () {
       <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="updCheck">Kiểm tra bản mới</button>
       <label class="check"><input type="checkbox" id="upd-auto" ${st.updateOff ? "" : "checked"}> Tự kiểm tra mỗi ngày</label></div></div>` : ""}
     <div class="card stack" style="margin-top:14px"><h2>Giới thiệu & giấy phép</h2>
-      <p class="ps" style="margin:0">Digital Shop ${esc(S.appVersion || "")} · Điều khoản sử dụng phiên bản ${esc(st.termsVersion || "1.0")}${st.termsAt ? ` · ${esc(st.termsBy || "chủ cửa hàng")} đồng ý ngày ${new Date(st.termsAt).toLocaleDateString("vi-VN")}` : ""}.</p>
+      <p class="ps" style="margin:0">Digital FnB ${esc(S.appVersion || "")} · Điều khoản sử dụng phiên bản ${esc(st.termsVersion || "1.0")}${st.termsAt ? ` · ${esc(st.termsBy || "chủ cửa hàng")} đồng ý ngày ${new Date(st.termsAt).toLocaleDateString("vi-VN")}` : ""}.</p>
       <div class="row"><button class="btn sm" data-act="legal" data-f="DieuKhoanSuDung">Xem điều khoản sử dụng</button><button class="btn sm" data-act="legal" data-f="GiayPhepBenThuBa">Giấy phép bên thứ ba</button></div></div>
     <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn" data-act="logout">Đăng xuất (${esc(S.me.name)})</button></div>
   </div>`;
@@ -864,7 +864,7 @@ ACT.bkNow = async () => { if (await run(() => api("POST", "/api/backups"), r => 
 ACT.bkFolder = () => run(() => api("POST", "/api/open-folder"), "Đã mở thư mục trên máy chính");
 ACT.bkRestore = async b => { if (await run(() => api("POST", "/api/backups/restore", { name: b.dataset.n }, { timeout: 60000 }), "Đã khôi phục dữ liệu")) await refresh(); };
 ON_CHANGE.bkUpload = async el => { const f = el.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f); if (await run(() => api("POST", "/api/backups/upload", fd), "Đã khôi phục từ file")) await refresh(); };
-ACT.shutdown = async () => { await api("POST", "/api/shutdown").catch(() => {}); clearInterval(pollT); $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital Shop</small><b>Đã tắt</b></div><p class="muted" style="margin:0;text-align:center">Dữ liệu đã được lưu. Mở lại bằng biểu tượng Digital Shop trên màn hình. Có thể đóng cửa sổ này.</p></div></div>`; };
+ACT.shutdown = async () => { await api("POST", "/api/shutdown").catch(() => {}); clearInterval(pollT); $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital FnB</small><b>Đã tắt</b></div><p class="muted" style="margin:0;text-align:center">Dữ liệu đã được lưu. Mở lại bằng biểu tượng Digital FnB trên màn hình. Có thể đóng cửa sổ này.</p></div></div>`; };
 
 /* ---------- tự xác nhận chuyển khoản ---------- */
 S.payProvSel = undefined;
@@ -914,7 +914,7 @@ async function loadExt() {
     ${(d.drives || []).length ? `<div class="tbl"><table><tbody>${d.drives.map(x => `<tr><td><b class="num">${esc(x.path)}</b> ${x.label ? esc(x.label) : ""}</td><td><span class="pill ${x.kind === "usb" ? "green" : x.kind === "cloud" ? "blue" : "mute"}">${kindName[x.kind] || x.kind}</span></td><td class="r ps">${x.totalGB ? `trống ${x.freeGB.toFixed(1)}/${x.totalGB.toFixed(0)} GB` : ""}</td><td class="r">${x.path === cur ? '<span class="pill green">đang dùng</span>' : `<button class="btn sm" data-act="extSet" data-dir="${esc(x.path)}">Chọn ổ này</button>`}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="ps" style="margin:0">Chưa thấy USB nào. Cắm USB rồi bấm Dò lại.</p>`}
     <div class="row"><input id="extPath" class="in sm grow" placeholder="Hoặc gõ đường dẫn, vd E:\\ hoặc D:\\SaoLuu" style="min-width:200px"><button class="btn sm" data-act="extSetPath">Dùng đường dẫn này</button><button class="btn sm ghost" data-act="extReload">Dò lại</button></div>
-    <p class="ps" style="margin:0">Khôi phục khi máy hỏng: cài Digital Shop trên máy khác, thiết lập tạm, rồi vào đây bấm <b>Khôi phục từ file (USB…)</b> và chọn file mới nhất trong TapHoaX_SaoLuu.</p>`;
+    <p class="ps" style="margin:0">Khôi phục khi máy hỏng: cài Digital FnB trên máy khác, thiết lập tạm, rồi vào đây bấm <b>Khôi phục từ file (USB…)</b> và chọn file mới nhất trong TapHoaX_SaoLuu.</p>`;
 }
 ACT.extReload = () => { $("#extBox").innerHTML = "Đang dò…"; loadExt(); };
 async function extSet(dir) {
@@ -971,7 +971,7 @@ ACT.licBuy = async () => {
   const keys = Object.keys(plans).filter(k => prices[k]);
   if (!keys.length) return toast("Chưa có bảng giá, liên hệ Nam Linh Group", true);
   const def = keys.includes("1y") ? "1y" : keys[0];
-  openSheet(`<div class="sheet-h"><h2>Mua bản quyền Digital Shop</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+  openSheet(`<div class="sheet-h"><h2>Mua bản quyền Digital FnB</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
     <div id="buyBody"><form id="buyForm" class="form">
       <div class="row full"><label class="ps">Chọn thời hạn</label><div id="buyPlans" style="display:grid;gap:6px">${keys.map(k => `<label class="check" style="justify-content:space-between"><span><input type="radio" name="bplan" value="${esc(k)}" ${k === def ? "checked" : ""}> ${esc(plans[k])}</span><b>${money(prices[k])}</b></label>`).join("")}</div></div>
       <div class="row"><input id="bshop" class="in grow" placeholder="Tên cửa hàng" value="${esc(info.shop || "")}" required><input id="bphone" class="in" style="width:150px" placeholder="Số điện thoại" inputmode="tel" value="${esc(info.phone || "")}" required></div>
@@ -979,7 +979,7 @@ ACT.licBuy = async () => {
       <div class="row"><input id="bpart" class="in grow" placeholder="Mã đối tác (nếu có)" autocomplete="off"><button type="button" class="btn" id="bpartOk">Áp dụng</button></div>
       <div id="bpartMsg" class="ps" style="min-height:18px"></div>
       <div id="bErr" class="ps" style="color:var(--red);min-height:18px"></div>
-      <label class="check"><input type="checkbox" id="bagree" required> <span>Tôi đồng ý Điều khoản sử dụng của Digital Shop (xem ở Cài đặt → Bản quyền)</span></label>
+      <label class="check"><input type="checkbox" id="bagree" required> <span>Tôi đồng ý Điều khoản sử dụng của Digital FnB (xem ở Cài đặt → Bản quyền)</span></label>
       <div class="row full"><span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">Tiếp tục thanh toán</button></div>
     </form></div>`, { wide: false, onClose: buyStop });
   const plan = () => document.querySelector('input[name="bplan"]:checked').value;
@@ -1030,7 +1030,7 @@ function buyPay(o) {
       const r = await api("GET", "/api/license/buy/order?code=" + encodeURIComponent(o.code) + "&t=" + encodeURIComponent(o.token) + "&_=" + Date.now());
       if (r.status === "paid") return buyDone(r);
       const c = await api("POST", "/api/license/claim");
-      if (c.found && c.status && c.status.license && c.status.license.id !== id0) { loadLic(c.status); return buyDone({ product: "Digital Shop", plan: "", exp: c.status.license.exp || "", claimed: true }); }
+      if (c.found && c.status && c.status.license && c.status.license.id !== id0) { loadLic(c.status); return buyDone({ product: "Digital FnB", plan: "", exp: c.status.license.exp || "", claimed: true }); }
       if (manual && w) w.textContent = "Chưa thấy khoản thanh toán. Nếu vừa chuyển khoản, đợi vài giây rồi bấm lại.";
     } catch (e) { if (w) w.textContent = "Chưa kiểm tra được: " + e.message; }
     finally { busy = false; }
@@ -1078,7 +1078,7 @@ ACT.apkCheckNow = async () => {
     const r = await api("GET", "/api/android/latest");
     if (!r) throw new Error("Chưa có thông tin bản Android");
     if (verNum(r.version) <= verNum(window.DS_APK)) { if (box) box.innerHTML = `Bạn đang dùng bản Android mới nhất (${esc(window.DS_APK)}).`; return; }
-    if (box) box.innerHTML = `<div style="color:var(--text)"><b>Có bản Android mới ${esc(r.version)}</b></div><div style="margin-top:6px">${apkBtn(r)}</div><div class="apkmsg ps" style="margin-top:6px">${apkInApp() ? "Ứng dụng tự tải rồi mở trình cài đặt của Android; bấm Cập nhật. Lần đầu Android hỏi cho phép cài từ Digital Shop, hãy bật lên. Dữ liệu được giữ nguyên." : "Tải xong, mở file vừa tải và bấm Cài đặt (Cập nhật). Dữ liệu được giữ nguyên."}</div>`;
+    if (box) box.innerHTML = `<div style="color:var(--text)"><b>Có bản Android mới ${esc(r.version)}</b></div><div style="margin-top:6px">${apkBtn(r)}</div><div class="apkmsg ps" style="margin-top:6px">${apkInApp() ? "Ứng dụng tự tải rồi mở trình cài đặt của Android; bấm Cập nhật. Lần đầu Android hỏi cho phép cài từ Digital FnB, hãy bật lên. Dữ liệu được giữ nguyên." : "Tải xong, mở file vừa tải và bấm Cài đặt (Cập nhật). Dữ liệu được giữ nguyên."}</div>`;
   } catch (e) { if (box) box.textContent = e.net ? "Không kết nối được máy tính. Kiểm tra mạng rồi thử lại." : (e.message || "Không kiểm tra được"); }
 };
 ACT.updCheck = async () => {
@@ -1097,7 +1097,7 @@ ACT.updApply = async () => {
   const box = $("#updBox"); if (box) box.textContent = "Đang tải và cài bản mới, đừng tắt máy…";
   const r = await run(() => api("POST", "/api/update/apply"));
   if (!r) { if (box) box.textContent = ""; return; }
-  $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital Shop</small><b>Đang cập nhật…</b></div><p class="muted" style="margin:0;text-align:center">Phần mềm đang mở lại bản ${esc(r.version)}. Chờ khoảng 10 giây rồi tải lại trang này (hoặc mở lại biểu tượng Digital Shop).</p></div></div>`;
+  $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital FnB</small><b>Đang cập nhật…</b></div><p class="muted" style="margin:0;text-align:center">Phần mềm đang mở lại bản ${esc(r.version)}. Chờ khoảng 10 giây rồi tải lại trang này (hoặc mở lại biểu tượng Digital FnB).</p></div></div>`;
   clearInterval(pollT);
   setTimeout(function again() { fetch("/api/ping").then(x => x.text()).then(t => { if (t === "digitalfnb") location.reload(); else setTimeout(again, 2000); }).catch(() => setTimeout(again, 2000)); }, 8000);
 };

@@ -1,4 +1,4 @@
-/* Digital Shop — lõi giao diện: tiện ích, đăng nhập, khung, in, VietQR */
+/* Digital FnB — lõi giao diện: tiện ích, đăng nhập, khung, in, VietQR */
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -38,6 +38,8 @@ const store = {
 };
 
 const IC = {
+  dine: '<path d="M4 10h16M6 10v9M18 10v9M3 10l1-5h16l1 5"/>',
+  dinecfg: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   pos: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
   orders: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H6a2 2 0 0 1-2-2z"/><path d="M8 8h8M8 11.5h5"/>',
   products: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
@@ -60,9 +62,9 @@ const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="
 
 // Mục thứ ba: quyền cần có (nhiều quyền cách nhau "|"; có một trong số đó là được; bỏ trống = ai cũng vào được)
 const NAV = [
-  ["pos", "Bán hàng", "sell"], ["orders", "Đơn đặt / Zalo", "sell"], ["products", "Hàng hóa"], ["receipts", "Nhập hàng", "stock|money"], ["inin", "Hóa đơn đầu vào", "tax"], ["counts", "Kiểm kho", "stock"],
+  ["dine", "Sơ đồ bàn", "sell"], ["pos", "Bán nhanh", "sell"], ["orders", "Đơn đặt / Zalo", "sell"], ["products", "Hàng hóa"], ["receipts", "Nhập hàng", "stock|money"], ["inin", "Hóa đơn đầu vào", "tax"], ["counts", "Kiểm kho", "stock"],
   ["customers", "Khách hàng", "sell|money"], ["suppliers", "Nhà cung cấp", "stock|money"], ["cash", "Sổ quỹ", "money"], ["report", "Báo cáo", "report"], ["combos", "Combo & khuyến mãi", "manage|marketing"],
-  ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"],
+  ["dinecfg", "Khu, bàn & trạm in", "manage"], ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"],
 ];
 const ROLE_NAME = { owner: "Chủ cửa hàng", manager: "Quản lý", cashier: "Thu ngân", warehouse: "Thủ kho", accountant: "Kế toán" };
 const PERM_PRESET = { owner: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], manager: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], cashier: ["sell"], warehouse: ["stock", "cost"], accountant: ["money", "report", "tax", "cost"] };
@@ -73,7 +75,7 @@ const navOK = n => can(n[2]);
 /* ---------- trạng thái chung ---------- */
 const S = {
   me: null, settings: {}, products: new Map(), customers: new Map(), suppliers: new Map(), orders: new Map(),
-  pop: {}, users: [], lan: [], version: 0, view: "pos", hasKey: false, dataDir: "", today: dkey(),
+  pop: {}, users: [], lan: [], version: 0, view: "dine", hasKey: false, dataDir: "", today: dkey(),
 };
 const isAdmin = () => can("admin");
 const isOwner = () => can("manage"); // chủ hoặc quản lý: xóa, hủy, điều chỉnh công nợ
@@ -109,7 +111,7 @@ async function api(method, path, body, opt = {}) {
     if (path === "/api/login") init.headers["X-DS-Client"] = "app";
     const ctl = new AbortController(); init.signal = ctl.signal; tm = setTimeout(() => ctl.abort(), opt.timeout || (S.offline ? 2500 : 10000)); // đang ngoại tuyến: không chờ lâu mỗi lần gọi
   }
-  try { res = await fetch(srvBase() + path, init); } catch (e) { const er = new Error(e && e.name === "AbortError" ? "Máy chủ Digital Shop phản hồi quá chậm. Kiểm tra wifi và máy tính chính rồi thử lại." : "Mất kết nối với máy chủ Digital Shop. Kiểm tra máy tính chính còn bật phần mềm không."); er.net = true; throw er; }
+  try { res = await fetch(srvBase() + path, init); } catch (e) { const er = new Error(e && e.name === "AbortError" ? "Máy chủ Digital FnB phản hồi quá chậm. Kiểm tra wifi và máy tính chính rồi thử lại." : "Mất kết nối với máy chủ Digital FnB. Kiểm tra máy tính chính còn bật phần mềm không."); er.net = true; throw er; }
   finally { clearTimeout(tm); }
   if (res.status === 401 && !opt.noAuth) { showLogin(); throw new Error("Cần đăng nhập lại"); }
   const ct = res.headers.get("content-type") || "";
@@ -317,10 +319,10 @@ function renderShell() {
     (k === "combos" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
   const d = new Date();
   $("#app").innerHTML = `<div class="shell">
-    <aside class="side"><div class="brand"><small>Digital Shop</small><b id="shopName">${esc(S.settings.shopName || "Digital Shop")}</b><span class="num">${WD[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}</span></div>
+    <aside class="side"><div class="brand"><small>Digital FnB</small><b id="shopName">${esc(S.settings.shopName || "Digital FnB")}</b><span class="num">${WD[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}</span></div>
       <nav id="nav" aria-label="Chức năng">${nav}</nav>
       <div class="me">${icon("user")}<span class="grow">${esc(S.me.name)}${S.me.role === "owner" ? "" : " · " + (ROLE_NAME[S.me.role] || "nhân viên").toLowerCase()}</span><button class="btn sm ghost" style="color:inherit" data-act="logout">Thoát</button></div></aside>
-    <header class="mtop"><b>${esc(S.settings.shopName || "Digital Shop")}</b><button class="btn sm" data-act="go" data-v="settings" style="background:transparent;color:inherit;border-color:rgba(255,255,255,.4)">${icon("settings")}</button></header>
+    <header class="mtop"><b>${esc(S.settings.shopName || "Digital FnB")}</b><button class="btn sm" data-act="go" data-v="settings" style="background:transparent;color:inherit;border-color:rgba(255,255,255,.4)">${icon("settings")}</button></header>
     <main class="main" id="main"></main>
     <nav class="bottom" id="bottom"></nav></div>`;
   render();
@@ -331,7 +333,7 @@ function renderNav() {
     (k === "combos" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
   const b = $("#bottom");
   if (b) {
-    const main = [["pos", "Bán hàng"], ["orders", "Đơn đặt"], ["products", "Hàng hóa"], ["customers", "Sổ nợ"]];
+    const main = [["dine", "Bàn"], ["pos", "Bán nhanh"], ["products", "Hàng hóa"], ["customers", "Sổ nợ"]];
     const inMain = main.some(m => m[0] === S.view);
     b.innerHTML = main.map(([k, t]) => `<button data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}${t}${navBadge(k)}</button>`).join("") +
       `<button data-act="moreMenu" aria-current="${inMain ? "false" : "page"}">${icon("more")}Thêm</button>`;
@@ -341,10 +343,10 @@ const SAFE_IDS = ["main"];
 function render() {
   if (!$("#main")) return;
   renderNav();
-  const sn = $("#shopName"); if (sn) sn.textContent = S.settings.shopName || "Digital Shop";
+  const sn = $("#shopName"); if (sn) sn.textContent = S.settings.shopName || "Digital FnB";
   const a = document.activeElement;
   const main = $("#main");
-  const fn = VIEWS[S.view] || VIEWS.pos;
+  const fn = VIEWS[S.view] || VIEWS.dine;
   let keep = null;
   if (a && main.contains(a) && a.id && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { keep = { id: a.id }; try { keep.s = a.selectionStart; keep.e = a.selectionEnd; } catch (e) {} }
   fn();
@@ -352,7 +354,7 @@ function render() {
   if (keep) { const el = document.getElementById(keep.id); if (el && el !== document.activeElement) { el.focus(); try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
 }
 function go(v) {
-  if (!VIEWS[v]) v = "pos";
+  if (!VIEWS[v]) v = "dine";
   S.view = v; store.set("view", v);
   document.body.classList.remove("cart-open");
   try { history.replaceState(null, "", "#" + v); } catch (e) {}
@@ -385,20 +387,20 @@ async function boot() {
 }
 async function enterApp() {
   const h = location.hash.slice(1);
-  S.view = VIEWS[h] ? h : store.get("view", "pos");
+  S.view = VIEWS[h] ? h : store.get("view", "dine");
   await refresh();
-  if (!VIEWS[S.view] || !navOK(NAV.find(n => n[0] === S.view) || [])) go((NAV.find(navOK) || ["pos"])[0]);
+  if (!VIEWS[S.view] || !navOK(NAV.find(n => n[0] === S.view) || [])) go((NAV.find(navOK) || ["dine"])[0]);
   startPoll();
 }
 function showSetup() {
   $("#app").innerHTML = `<div class="login"><form class="box" id="setupForm" autocomplete="off">
-    <div class="sign"><small>Bắt đầu dùng</small><b>Digital Shop</b></div>
+    <div class="sign"><small>Bắt đầu dùng</small><b>Digital FnB</b></div>
     <p class="muted" style="margin:0;font-size:14px">Đặt tên cửa hàng và mã PIN của chủ tiệm. Mã PIN dùng để đăng nhập trên máy này và trên điện thoại.</p>
     <div class="field"><label for="su-shop">Tên cửa hàng</label><input id="su-shop" class="in" required placeholder="vd Tạp hóa Nam Linh"></div>
     <div class="field"><label for="su-name">Tên chủ cửa hàng</label><input id="su-name" class="in" required placeholder="vd Anh Linh"></div>
     <div class="grid2"><div class="field"><label for="su-pin">Mã PIN (4–8 số)</label><input id="su-pin" class="in num" inputmode="numeric" type="password" required minlength="4" maxlength="8" pattern="[0-9]{4,8}"></div>
     <div class="field"><label for="su-pin2">Nhập lại PIN</label><input id="su-pin2" class="in num" inputmode="numeric" type="password" required minlength="4" maxlength="8"></div></div>
-    <label class="check"><input type="checkbox" id="su-terms" required> <span>Tôi đã đọc và đồng ý <button type="button" class="btn ghost sm" style="padding:0;min-height:0;text-decoration:underline;color:var(--green-text)" data-act="legal" data-f="DieuKhoanSuDung">Điều khoản sử dụng</button> của Digital Shop</span></label>
+    <label class="check"><input type="checkbox" id="su-terms" required> <span>Tôi đã đọc và đồng ý <button type="button" class="btn ghost sm" style="padding:0;min-height:0;text-decoration:underline;color:var(--green-text)" data-act="legal" data-f="DieuKhoanSuDung">Điều khoản sử dụng</button> của Digital FnB</span></label>
     <button class="btn pri lg" type="submit">Bắt đầu</button></form></div>`;
   $("#su-shop").focus();
   $("#setupForm").addEventListener("submit", async e => {
@@ -413,7 +415,7 @@ function showLogin(shop) {
   clearInterval(pollT); closeSheet();
   pinBuf = "";
   $("#app").innerHTML = `<div class="login"><div class="box">
-    <div class="sign"><small>Digital Shop</small><b>${esc(shop || S.settings.shopName || "Đăng nhập")}</b></div>
+    <div class="sign"><small>Digital FnB</small><b>${esc(shop || S.settings.shopName || "Đăng nhập")}</b></div>
     <div class="muted" style="text-align:center">Nhập mã PIN của bạn</div>
     <div class="dots" id="dots"></div>
     <input id="pinIn" class="in num" type="password" inputmode="numeric" autocomplete="off" aria-label="Mã PIN" style="text-align:center;font-size:20px;letter-spacing:.3em" maxlength="8">
@@ -476,7 +478,7 @@ function printHtml(html, force) {
   const thermal = paper === "58" || paper === "80";
   const feed = Math.min(30, Math.max(1, +(S.settings && S.settings.printFeed) || 8));
   const full = html + (thermal ? `<div style="height:${feed * 1.35}em"></div>` : "");
-  // App Android không có máy in: gửi phiếu về máy tính chạy Digital Shop để máy tính in
+  // App Android không có máy in: gửi phiếu về máy tính chạy Digital FnB để máy tính in
   if (APP || (thermal && S.settings.printerName)) return remotePrint(full, paper);
   P.innerHTML = full;
   fitPage(P, thermal ? (paper === "58" ? 58 : 80) : 0);
@@ -502,7 +504,7 @@ function fitPage(P, widthMm) {
 function receiptHtml(inv) {
   const st = S.settings, paper = st.paper || "80";
   const cls = paper === "58" ? "rc p58" : paper === "a5" ? "rc a5" : "rc";
-  const lines = (inv.lines || []).map(l => `<tr><td colspan="3">${esc(l.name)}</td></tr><tr><td>${fq(l.qty)} ${esc(l.unit || "")} x ${fmt(l.price)}</td><td></td><td class="r">${fmt(l.qty * l.price)}</td></tr>${l.promoName ? `<tr><td colspan="2" style="font-size:.92em">KM ${esc(l.promoName)}: giá gốc ${fmt(l.price)}</td><td class="r">-${fmt(l.promoDisc || 0)}</td></tr>` : ""}`).join("");
+  const lines = (inv.lines || []).map(l => `<tr><td colspan="3">${esc(l.name)}${l.note ? " (" + esc(l.note) + ")" : ""}</td></tr><tr><td>${fq(l.qty)} ${esc(l.unit || "")} x ${fmt(l.price)}</td><td></td><td class="r">${fmt(l.qty * l.price)}</td></tr>${l.promoName ? `<tr><td colspan="2" style="font-size:.92em">KM ${esc(l.promoName)}: giá gốc ${fmt(l.price)}</td><td class="r">-${fmt(l.promoDisc || 0)}</td></tr>` : ""}`).join("");
   let pay = "";
   if (inv.cash) pay += `<tr><td>Tiền mặt</td><td colspan="2" class="r">${fmt(inv.cash)}</td></tr>`;
   if (inv.given && inv.given > inv.total) pay += `<tr><td>Khách đưa</td><td colspan="2" class="r">${fmt(inv.given)}</td></tr><tr><td>Tiền thối</td><td colspan="2" class="r">${fmt(inv.given - inv.total)}</td></tr>`;
@@ -516,7 +518,7 @@ function receiptHtml(inv) {
     <hr><div class="c big">HÓA ĐƠN BÁN HÀNG</div>
     <div class="c">${esc(inv.code || "")} · ${dt(inv.time)}/${new Date(inv.time).getFullYear()}</div>
     ${inv.custName ? `<div>Khách: ${esc(inv.custName)}${cust && cust.phone ? " · " + esc(cust.phone) : ""}</div>` : ""}
-    <div>Thu ngân: ${esc(inv.staff || "")}</div><hr>
+    ${inv.table ? `<div class="c big">${esc(inv.table)}</div>` : ""}<div>Thu ngân: ${esc(inv.staff || "")}</div><hr>
     <table>${lines}</table><hr>
     <table><tr><td>Tiền hàng</td><td colspan="2" class="r">${fmt(inv.sub)}</td></tr>
     ${inv.promo ? `<tr><td>Khuyến mãi${inv.promoNote ? " (" + esc(inv.promoNote) + ")" : ""}</td><td colspan="2" class="r">-${fmt(inv.promo)}</td></tr>` : ""}

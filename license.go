@@ -252,7 +252,7 @@ func licBlockedMsg(s LicStatus) string {
 	if s.State == "expired" && s.License != nil {
 		return "Bản quyền Digital FnB đã hết hạn ngày " + vnDateStr(s.License.Exp) + ". Dữ liệu vẫn xem và xuất được; muốn bán hàng tiếp, liên hệ Nam Linh Group để gia hạn (Cài đặt → Bản quyền)."
 	}
-	return "Đã hết " + itoa(int64(trialDays)) + " ngày dùng thử Digital Shop. Dữ liệu vẫn xem và xuất được; muốn bán hàng tiếp, vào Cài đặt → Bản quyền để kích hoạt."
+	return "Đã hết " + itoa(int64(trialDays)) + " ngày dùng thử Digital FnB. Dữ liệu vẫn xem và xuất được; muốn bán hàng tiếp, vào Cài đặt → Bản quyền để kích hoạt."
 }
 
 func (s *Server) licRoutes(m *http.ServeMux) {
