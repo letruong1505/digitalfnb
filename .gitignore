@@ -7,3 +7,4 @@ android/www/
 android/package-lock.json
 *.jks
 *.keystore
+*.syso
