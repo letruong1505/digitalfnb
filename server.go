@@ -961,7 +961,7 @@ func (s *Server) routes() {
 			o := st.Settings
 			ns.PayProvider, ns.SepayToken, ns.PayosClientID, ns.PayosAPIKey, ns.PayosChecksum, ns.DisplayKey = o.PayProvider, o.SepayToken, o.PayosClientID, o.PayosAPIKey, o.PayosChecksum, o.DisplayKey
 			ns.GdtUser = o.GdtUser
-			ns.Stations, ns.AutoSend = o.Stations, o.AutoSend
+			ns.Stations, ns.AutoSend, ns.QROn = o.Stations, o.AutoSend, o.QROn
 			ns.Loyalty = o.Loyalty
 			ns.Campaigns = o.Campaigns
 			ns.UpdateOff = o.UpdateOff
@@ -1104,6 +1104,7 @@ func (s *Server) routes() {
 	s.printRoutes(m)
 	s.dineRoutes(m)
 	s.resvRoutes(m)
+	s.qrRoutes(m)
 	s.apkRoutes(m)
 	m.HandleFunc("POST /api/pay/config", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var req struct {

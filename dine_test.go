@@ -208,3 +208,38 @@ func TestDineSyncIdempotent(t *testing.T) {
 	db.Read(func(s *State) { for _, i := range s.Invoices { if !i.Void { n++ } } })
 	if n != 1 { t.Fatalf("có %d hóa đơn", n) }
 }
+
+func TestQROrder(t *testing.T) {
+	db, _ := OpenDB(t.TempDir())
+	u := &User{ID: "w", Name: "Lan", Role: "owner"}
+	db.Do(func(s *State, tx *Tx) error { s.Settings.SellNegative = false; tx.put("settings", "", s.Settings); return nil })
+	beer, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Bia", Unit: "lon", Price: 20000, Station: "bar", Stock: 5}}, u)
+	db.Do(func(s *State, tx *Tx) error { p := *s.Products[beer.ID]; p.Stock = 5; s.Products[p.ID] = &p; tx.put("product", p.ID, &p); return nil })
+	ar, _ := db.SaveArea(Area{Name: "T1"})
+	tb, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B1"})
+	tok := tb.QR
+	if len(tok) < 8 { t.Fatal("bàn chưa có mã QR") }
+	one := func(q float64) qrIn { var in qrIn; in.Lines = append(in.Lines, struct { PID string `json:"pid"`; Qty float64 `json:"qty"`; Note string `json:"note"` }{beer.ID, q, "ướp lạnh"}); return in }
+	if _, err := db.QROrder(tok, one(2)); err == nil { t.Fatal("chưa bật QR mà vẫn nhận") }
+	db.QRSetup(true)
+	if _, err := db.QROrder("saitoken1234", one(1)); err == nil { t.Fatal("mã sai vẫn nhận") }
+	r1, err := db.QROrder(tok, one(3))
+	if err != nil || r1.More { t.Fatal(err, r1) }
+	if _, err := db.QROrder(tok, one(3)); err == nil { t.Fatal("quá tồn kho (3+3>5) vẫn nhận") }
+	var left float64
+	db.Read(func(s *State) { left = qrLeft(s, s.Products[beer.ID], qrCommitted(s)) })
+	if left != 2 { t.Fatalf("còn %v, muốn 2", left) }
+	jobs, err := db.QRDecide(r1.ID, true, "", u)
+	if err != nil || len(jobs) != 1 { t.Fatal(err, jobs) }
+	if _, err := db.QRDecide(r1.ID, true, "", u); err == nil { t.Fatal("duyệt hai lần") }
+	var b *Bill
+	db.Read(func(s *State) { b = openBillFor(s, tb.ID) })
+	if b == nil || len(b.Lines) != 1 || b.Lines[0].Qty != 3 || b.Lines[0].Sent != 3 || b.Lines[0].Note != "ướp lạnh" { t.Fatalf("%+v", b) }
+	db.Read(func(s *State) { left = qrLeft(s, s.Products[beer.ID], qrCommitted(s)) })
+	if left != 2 { t.Fatalf("sau duyệt còn %v, muốn 2", left) }
+	r2, err := db.QROrder(tok, one(2))
+	if err != nil || !r2.More { t.Fatal("gọi thêm:", err, r2) }
+	if _, err := db.QRDecide(r2.ID, false, "hết đá", u); err != nil { t.Fatal(err) }
+	db.Read(func(s *State) { left = qrLeft(s, s.Products[beer.ID], qrCommitted(s)) })
+	if left != 2 || len(qrPending(db.S)) != 0 { t.Fatalf("từ chối phải trả lại tồn: %v", left) }
+}

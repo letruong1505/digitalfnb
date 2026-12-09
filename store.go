@@ -274,6 +274,7 @@ type Settings struct {
 	Loyalty        Loyalty    `json:"loyalty"`
 	Stations       []Station  `json:"stations"` // trạm chế biến + máy in phiếu bếp/bar
 	AutoSend       bool       `json:"autoSend"` // gọi món xong tự gửi xuống bếp/bar
+	QROn           bool       `json:"qrOn"`     // cho khách tự gọi món bằng mã QR tại bàn
 }
 
 type State struct {
@@ -291,6 +292,7 @@ type State struct {
 	Images      map[string]*PImg       `json:"images"` // ảnh mặt hàng (khóa = mã mặt hàng), tách khỏi danh sách hàng cho nhẹ
 	Orders      map[string]*Order      `json:"orders"`
 	Resvs       map[string]*Resv       `json:"resvs"`
+	QReqs       map[string]*QReq       `json:"qreqs"`
 	Areas       map[string]*Area       `json:"areas"`
 	Tables      map[string]*Table      `json:"tables"`
 	Bills       map[string]*Bill       `json:"bills"`
@@ -305,7 +307,7 @@ func newState() *State {
 	return &State{
 		Products: map[string]*Product{}, Customers: map[string]*Party{}, Suppliers: map[string]*Party{},
 		Invoices: map[string]*Invoice{}, Receipts: map[string]*Receipt{}, Counts: map[string]*Count{},
-		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Resvs: map[string]*Resv{}, Areas: map[string]*Area{}, Tables: map[string]*Table{}, Bills: map[string]*Bill{}, Users: map[string]*User{},
+		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Resvs: map[string]*Resv{}, QReqs: map[string]*QReq{}, Areas: map[string]*Area{}, Tables: map[string]*Table{}, Bills: map[string]*Bill{}, Users: map[string]*User{},
 		InInvs: map[string]*InInvoice{}, InMap: map[string]*InMap{},
 		Counters: map[string]int{},
 		Settings: Settings{Paper: "80", ExpWarn: 30, ExpDanger: 7, MinMargin: 10, Footer: "Cảm ơn quý khách, hẹn gặp lại!", BlockExpired: true, SellNegative: true,
@@ -352,6 +354,9 @@ func (s *State) fill() {
 	}
 	if s.Orders == nil {
 		s.Orders = map[string]*Order{}
+	}
+	if s.QReqs == nil {
+		s.QReqs = map[string]*QReq{}
 	}
 	if s.Resvs == nil {
 		s.Resvs = map[string]*Resv{}
@@ -498,6 +503,8 @@ func (db *DB) apply(r rec) {
 		applyMap(s.Orders, r)
 	case "resv":
 		applyMap(s.Resvs, r)
+	case "qreq":
+		applyMap(s.QReqs, r)
 	case "area":
 		applyMap(s.Areas, r)
 	case "table":

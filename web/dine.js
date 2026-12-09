@@ -46,14 +46,14 @@ function dMap() {
   const rvOf = tid => (D.resvs || []).filter(r => r.tableId === tid && r.time > now - 3600000 && r.time < now + 3 * 3600000).sort((a, b) => a.time - b.time)[0];
   const tile = t => {
     const b = dTableBill(t.id), ar = areas.find(a => a.id === t.areaId), rv = !b && rvOf(t.id);
-    const warn = b && (b.unprinted || []).length;
-    return `<button class="tbl ${b ? "busy" : ""}" data-act="dOpenTable" data-id="${esc(t.id)}"><b>${esc(t.name)}</b>
-      ${b ? `<span class="num">${money(dTotal(b))}</span><span class="ps">${b.guests ? b.guests + " khách · " : ""}${dAgo(b.opened)}${dUnsent(b) ? ` · <b style="color:var(--amber)">${fq(dUnsent(b))} chưa gửi</b>` : ""}</span>${warn ? `<span class="pill red">Chưa in phiếu</span>` : ""}`
+    const warn = b && (b.unprinted || []).length, qq = (S.qreqs || []).some(x => x.tableId === t.id);
+    return `<button class="tbl ${b ? "busy" : ""} ${qq ? "qring" : ""}" data-act="dOpenTable" data-id="${esc(t.id)}"><b>${esc(t.name)}</b>
+      ${b ? `<span class="num">${money(dTotal(b))}</span><span class="ps">${b.guests ? b.guests + " khách · " : ""}${dAgo(b.opened)}${dUnsent(b) ? ` · <b style="color:var(--amber)">${fq(dUnsent(b))} chưa gửi</b>` : ""}</span>${warn ? `<span class="pill red">Chưa in phiếu</span>` : ""}${qq ? `<span class="pill red">🔔 Khách gọi món</span>` : ""}`
         : rv ? `<span class="pill amber">Đặt ${hm(rv.time)}</span><span class="ps">${esc(rv.name)}${rv.guests ? " · " + rv.guests + " khách" : ""}</span>` : `<span class="ps">Trống${t.seats ? " · " + t.seats + " chỗ" : ""}</span>`}${!S.dArea && ar ? `<span class="ps" style="opacity:.6">${esc(ar.name)}</span>` : ""}</button>`;
   };
   $("#main").innerHTML = `<div class="page" style="max-width:none">
     <div class="row" style="margin-bottom:10px"><h1 style="margin:0" class="grow">Sơ đồ bàn <small class="muted" style="font-size:14px;font-weight:500">${busy}/${D.tables.length} bàn có khách</small></h1>
-      <button class="btn pri" data-act="dTake">+ Đơn mang về</button></div>
+      ${S.settings.qrOn ? qrSpkBtn() : ""}<button class="btn pri" data-act="dTake">+ Đơn mang về</button></div>
     <div class="chips" style="margin-bottom:12px"><button class="chip" aria-pressed="${!S.dArea}" data-act="dArea" data-id="">Tất cả</button>${areas.map(a => `<button class="chip" aria-pressed="${S.dArea === a.id}" data-act="dArea" data-id="${esc(a.id)}">${esc(a.name)}<span class="c">${D.tables.filter(t => t.areaId === a.id && dTableBill(t.id)).length}/${D.tables.filter(t => t.areaId === a.id).length}</span></button>`).join("")}</div>
     ${take.length ? `<div class="lbl" style="margin:6px 0">Mang về</div><div class="tbls">${take.map(b => `<button class="tbl busy" data-act="dOpenBill" data-id="${esc(b.id)}"><b>${esc(b.code)}</b><span class="num">${money(dTotal(b))}</span><span class="ps">${dAgo(b.opened)}${dUnsent(b) ? " · " + fq(dUnsent(b)) + " chưa gửi" : ""}</span></button>`).join("")}</div>` : ""}
     ${tbl.length ? `<div class="tbls">${tbl.map(tile).join("")}</div>` : `<div class="card" style="text-align:center">Chưa có bàn nào. ${can("manage") ? `<button class="btn pri" data-act="go" data-v="dinecfg">Thiết lập khu & bàn</button>` : "Nhờ quản lý thiết lập khu và bàn."}</div>`}</div>`;
@@ -312,6 +312,7 @@ VIEWS.dinecfg = async function () {
       <div class="row"><button class="btn sm" data-act="dcStAdd">+ Thêm trạm (vd Quầy bia, Nướng)</button><span class="grow"></span></div>
       <label class="check"><input type="checkbox" id="dc-auto" ${S.settings.autoSend ? "checked" : ""}> Tự gửi món xuống bếp/bar ngay khi gọi (không cần bấm Gửi)</label>
       <div class="row"><span class="grow"></span><button class="btn pri" data-act="dcStSave">Lưu trạm in</button></div></div>`;
+  $("#dcfg").insertAdjacentHTML("beforeend", await qrCfgHtml());
   const r = await api("GET", "/api/printers").catch(() => null);
   window._prn = r && r.supported ? r.printers : null;
   document.querySelectorAll("#stList select[data-f=printer]").forEach(sel => { const cur = sel.dataset.cur; sel.innerHTML = dcPrnOpts(cur); });

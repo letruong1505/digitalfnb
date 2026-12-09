@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gọi món tại bàn</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1b16;--mut:#7a7467;--line:#e6e1d6;--pri:#b4441a;--ok:#1f8a4c;--warn:#b7791f;--bad:#c0392b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:96px}
+header{position:sticky;top:0;background:var(--pri);color:#fff;padding:12px 16px;z-index:5}header b{font-size:18px;display:block}header span{opacity:.9;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:12px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h3{margin:14px 0 6px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.it{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.it:last-child{border:0}
+.it .n{flex:1;min-width:0}.it .n b{display:block}.it .n small{color:var(--mut)}
+.left{font-size:12px;color:var(--ok)}.left.low{color:var(--warn)}.left.out{color:var(--bad)}
+.st{display:flex;align-items:center;gap:6px}.st button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:20px}.st button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+.st button:disabled{opacity:.35}.st span{min-width:22px;text-align:center;font-weight:700}
+input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.bar button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:700 17px inherit}.bar button:disabled{opacity:.4}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:var(--mut)}.tag.w{background:#fdf0d5;color:var(--warn)}.tag.g{background:#dff3e6;color:var(--ok)}.tag.r{background:#fbe0dc;color:var(--bad)}
+.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.msg.warn{background:#fdf0d5;color:#7c4a03}
+.q{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;gap:8px}.tot{font-weight:700}
+</style></head><body>
+<header><b id="shop">Gọi món tại bàn</b><span id="tbl"></span></header>
+<main id="m"><div class="card">Đang tải thực đơn…</div></main>
+<div class="bar" id="bar" hidden><button id="go"></button></div>
+<script>
+const tok = location.pathname.split("/").pop();
+let D = null, cart = {}, notes = {}, msg = null, busy = false, q = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => Math.round(n).toLocaleString("vi-VN") + "đ";
+const fq = n => String(Math.round(n * 100) / 100).replace(".", ",");
+async function load() {
+  try {
+    const r = await fetch("/api/qr/" + tok, { cache: "no-store" });
+    if (!r.ok) { D = { bad: true }; } else D = await r.json();
+  } catch (e) { if (!D) D = { net: true }; }
+  draw();
+}
+function leftOf(p) { return p.left; }
+function draw() {
+  const m = $("#m");
+  if (!D || D.net) { m.innerHTML = `<div class="card">Không kết nối được với quán. Hãy kiểm tra điện thoại đang dùng wifi của quán rồi tải lại trang.</div>`; $("#bar").hidden = true; return; }
+  if (D.bad) { m.innerHTML = `<div class="card">Mã QR không hợp lệ. Vui lòng nhờ nhân viên hỗ trợ.</div>`; $("#bar").hidden = true; return; }
+  $("#shop").textContent = D.shop || "Gọi món tại bàn"; $("#tbl").textContent = D.table;
+  if (!D.on) { m.innerHTML = `<div class="card">Quán chưa mở tính năng gọi món bằng QR. Vui lòng gọi nhân viên.</div>`; $("#bar").hidden = true; return; }
+  for (const id of Object.keys(cart)) { const p = D.menu.find(x => x.id === id); if (!p) delete cart[id]; else if (p.left >= 0 && cart[id] > p.left) { cart[id] = p.left; if (!cart[id]) delete cart[id]; } }
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.n : null, fv = focus ? document.activeElement.value : null;
+  let h = "";
+  if (msg) h += `<div class="msg ${msg.k}">${esc(msg.t)}</div>`;
+  for (const r of D.recent || []) h += `<div class="msg err">Nhân viên chưa nhận yêu cầu gọi ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}${r.reason ? ": " + esc(r.reason) : ""}. Vui lòng gọi nhân viên.</div>`;
+  for (const r of D.pending || []) h += `<div class="msg warn"><b>Đang chờ nhân viên xác nhận:</b> ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}</div>`;
+  if (D.bill.length) {
+    const tot = D.bill.reduce((a, l) => a + l.qty * l.price, 0);
+    h += `<h3>Món bàn bạn đã gọi</h3><div class="card">` + D.bill.map(l => `<div class="it"><div class="n"><b>${esc(l.name)} ×${fq(l.qty)}</b>${l.note ? `<small>${esc(l.note)}</small>` : ""}</div><span class="tag ${l.status === "Đã ra món" ? "g" : "w"}">${esc(l.status)}</span></div>`).join("") + `<div class="row tot" style="padding-top:8px"><span>Tạm tính</span><span>${money(tot)}</span></div></div>`;
+  }
+  h += `<input class="q" id="q" type="text" placeholder="Tìm món…" value="${esc(q)}">`;
+  const list = D.menu.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
+  let g = null;
+  for (const p of list) {
+    if (p.group !== g) { g = p.group; h += `<h3>${esc(g || "Thực đơn")}</h3>`; }
+    const c = cart[p.id] || 0, out = p.left === 0, max = p.left < 0 ? 50 : p.left;
+    h += `<div class="card" style="padding:4px 12px;margin-bottom:6px"><div class="it"><div class="n"><b>${esc(p.name)}</b><small>${money(p.price)}${p.unit ? " / " + esc(p.unit) : ""}</small> ${p.left < 0 ? "" : out ? `<span class="left out">Hết món</span>` : `<span class="left ${p.left <= 3 ? "low" : ""}">Còn ${fq(p.left)} phần</span>`}</div>
+      <div class="st"><button data-d="-1" data-id="${p.id}" ${c ? "" : "disabled"}>−</button><span>${c || ""}</span><button class="p" data-d="1" data-id="${p.id}" ${out || c >= max ? "disabled" : ""}>+</button></div></div>
+      ${c ? `<input type="text" data-n="${p.id}" placeholder="Ghi chú món này (ít cay, không hành…)" value="${esc(notes[p.id] || "")}" maxlength="80" style="margin-bottom:8px">` : ""}</div>`;
+  }
+  m.innerHTML = h;
+  const qi = $("#q"); qi.oninput = () => { q = qi.value; draw(); const e = $("#q"); e.focus(); e.setSelectionRange(q.length, q.length); };
+  m.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const id = b.dataset.id, p = D.menu.find(x => x.id === id); let n = (cart[id] || 0) + +b.dataset.d; if (p.left >= 0) n = Math.min(n, p.left); n = Math.max(0, Math.min(50, n)); if (n) cart[id] = n; else { delete cart[id]; delete notes[id]; } msg = null; draw(); });
+  m.querySelectorAll("[data-n]").forEach(i => i.oninput = () => { notes[i.dataset.n] = i.value; });
+  if (focus) { const e = m.querySelector(`[data-n="${focus}"]`); if (e) { e.focus(); e.setSelectionRange(fv.length, fv.length); } }
+  const n = Object.values(cart).reduce((a, b) => a + b, 0), tot = Object.entries(cart).reduce((a, [id, c]) => a + c * D.menu.find(x => x.id === id).price, 0);
+  $("#bar").hidden = !n; $("#go").disabled = busy; $("#go").textContent = busy ? "Đang gửi…" : `Gửi gọi món · ${n} phần · ${money(tot)}`;
+}
+$("#go").onclick = async () => {
+  if (busy) return; busy = true; draw();
+  try {
+    const lines = Object.entries(cart).map(([pid, qty]) => ({ pid, qty, note: notes[pid] || "" }));
+    const r = await fetch("/api/qr/" + tok + "/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) msg = { k: "err", t: j.error || "Không gửi được, vui lòng thử lại" };
+    else { cart = {}; notes = {}; msg = { k: "ok", t: "Đã gửi cho nhân viên. Món sẽ xuống bếp sau khi nhân viên xác nhận." }; window.scrollTo(0, 0); }
+  } catch (e) { msg = { k: "err", t: "Mất kết nối với quán, vui lòng thử lại" }; }
+  busy = false; await load();
+};
+load(); setInterval(() => { if (!busy && !(document.activeElement && document.activeElement.tagName === "INPUT")) load(); }, 5000);
+</script></body></html>

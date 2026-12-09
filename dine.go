@@ -28,6 +28,7 @@ type Table struct {
 	Name   string `json:"name"`
 	Seats  int    `json:"seats"`
 	Order  int    `json:"order"`
+	QR     string `json:"qr,omitempty"` // mã bí mật trong QR gọi món của bàn
 }
 
 // Station: nơi chế biến (bếp, bar, quầy bia…) và máy in phiếu của nơi đó. Printer rỗng = không in (xem trên màn hình / báo miệng).
@@ -833,6 +834,12 @@ func (db *DB) SaveTable(tb Table) (*Table, error) {
 			tb.ID = newID()
 		}
 		c := tb
+		if old := s.Tables[c.ID]; old != nil {
+			c.QR = old.QR
+		}
+		if c.QR == "" {
+			c.QR = randHex(8)
+		}
 		s.Tables[c.ID] = &c
 		t.put("table", c.ID, &c)
 		if b := openBillFor(s, c.ID); b != nil { // đổi tên/khu bàn: đơn đang mở theo kịp
