@@ -48,6 +48,8 @@ type BillLine struct {
 	Note      string  `json:"note,omitempty"`
 	Station   string  `json:"station,omitempty"`
 	Sent      float64 `json:"sent"`                // phần đã gửi xuống bếp/bar
+	Ready     float64 `json:"ready,omitempty"`     // phần bếp/bar đã làm xong
+	SentAt    int64   `json:"sentAt,omitempty"`    // lúc gửi gần nhất
 	Cancelled float64 `json:"cancelled,omitempty"` // phần đã hủy/trả sau khi gửi
 	Staff     string  `json:"staff"`
 	Time      int64   `json:"time"`
@@ -325,6 +327,9 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 					jobs = append(jobs, cancelJob(b, l, q))
 					l.Cancelled = r3(l.Cancelled + q)
 					l.Sent = nq
+					if l.Ready > nq {
+						l.Ready = nq
+					}
 					b.logf(u, "Hủy/trả %s × %s (%s)", l.Name, fq(q), strings.TrimSpace(op.Reason))
 				} else {
 					b.logf(u, "Bớt %s %s → %s", l.Name, fq(l.Qty), fq(nq))
@@ -411,7 +416,9 @@ func sendLines(b *Bill, u *User) ([]ticketJob, error) {
 		}
 		n++
 		l.Sent = l.Qty
+		l.SentAt = nowMs()
 		if l.Station == "" {
+			l.Ready = l.Sent
 			continue
 		}
 		j := by[l.Station]
@@ -454,6 +461,39 @@ func (db *DB) BillSend(id string, u *User) (*Bill, []ticketJob, error) {
 		return nil
 	})
 	return out, jobs, err
+}
+
+// BillReady: bếp/bar đánh dấu món đã làm xong (undo = đánh dấu lại là đang làm).
+func (db *DB) BillReady(id string, lines []string, undo bool, u *User) (*Bill, error) {
+	var out *Bill
+	err := db.Do(func(s *State, t *Tx) error {
+		old := s.Bills[id]
+		if old == nil || old.Status != "open" {
+			return uerr("Đơn này đã đóng hoặc không còn")
+		}
+		b := old.clone()
+		n := 0
+		for _, lid := range lines {
+			l := b.line(lid)
+			if l == nil {
+				continue
+			}
+			if undo {
+				l.Ready = 0
+			} else {
+				l.Ready = l.Sent
+			}
+			n++
+		}
+		if n == 0 {
+			return uerr("Không tìm thấy món")
+		}
+		s.Bills[b.ID] = b
+		t.put("bill", b.ID, b)
+		out = b
+		return nil
+	})
+	return out, err
 }
 
 // BillReprint: in lại toàn bộ món còn hiệu lực của một trạm (khi in lỗi hoặc mất phiếu).
@@ -653,6 +693,9 @@ func (db *DB) BillPay(id string, in BillPay, u *User) (*Invoice, *Bill, error) {
 				if l.Sent > l.Qty {
 					l.Sent = l.Qty
 				}
+				if l.Ready > l.Sent {
+					l.Ready = l.Sent
+				}
 			}
 			if l.Qty > 1e-9 {
 				kept = append(kept, l)
@@ -840,11 +883,12 @@ type dineView struct {
 	Areas   []*Area  `json:"areas"`
 	Tables  []*Table `json:"tables"`
 	Bills   []*Bill  `json:"bills"`
+	Resvs   []*Resv  `json:"resvs"`
 	Version int64    `json:"version"`
 }
 
 func (s *Server) dineSnapshot() dineView {
-	v := dineView{Areas: []*Area{}, Tables: []*Table{}, Bills: []*Bill{}}
+	v := dineView{Areas: []*Area{}, Tables: []*Table{}, Bills: []*Bill{}, Resvs: []*Resv{}}
 	s.db.Read(func(st *State) {
 		for _, a := range st.Areas {
 			v.Areas = append(v.Areas, a)
@@ -855,6 +899,11 @@ func (s *Server) dineSnapshot() dineView {
 		for _, b := range st.Bills {
 			if b.Status == "open" {
 				v.Bills = append(v.Bills, b)
+			}
+		}
+		for _, r := range st.Resvs {
+			if r.Status == "booked" {
+				v.Resvs = append(v.Resvs, r)
 			}
 		}
 	})
@@ -872,6 +921,7 @@ func (s *Server) dineSnapshot() dineView {
 		}
 		return naturalLess(a.Name, b.Name)
 	})
+	sort.Slice(v.Resvs, func(i, j int) bool { return v.Resvs[i].Time < v.Resvs[j].Time })
 	sort.Slice(v.Bills, func(i, j int) bool { return v.Bills[i].Opened < v.Bills[j].Opened })
 	v.Version = s.db.Version
 	return v
@@ -1057,6 +1107,22 @@ func (s *Server) dineRoutes(m *http.ServeMux) {
 			return
 		}
 		s.printJobs(jobs)
+		writeJSON(w, b)
+	}))
+	m.HandleFunc("POST /api/bills/{id}/ready", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var in struct {
+			Lines []string `json:"lines"`
+			Undo  bool     `json:"undo"`
+		}
+		if err := readJSON(r, &in); err != nil {
+			failErr(w, err)
+			return
+		}
+		b, err := s.db.BillReady(r.PathValue("id"), in.Lines, in.Undo, u)
+		if err != nil {
+			failErr(w, err)
+			return
+		}
 		writeJSON(w, b)
 	}))
 	m.HandleFunc("POST /api/bills/{id}/send", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {

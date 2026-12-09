@@ -423,3 +423,7 @@ tr.hit td{background:var(--green-soft)}
   .dtab-bill .dlines{max-height:none}
   .dfoot{position:sticky;bottom:calc(112px + env(safe-area-inset-bottom,0px));background:var(--surface)}
 }
+.ktix{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.kt{background:var(--surface);border:2px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+.kt.warn{border-color:var(--amber)}.kt.late{border-color:var(--red);background:var(--red-soft)}
+.kl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}

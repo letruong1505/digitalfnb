@@ -124,8 +124,12 @@ ACT.ppPick = b => { const cb = pickCb; pickCb = null; closeSheet(); if (cb) cb(b
 
 /* ================= HÀNG HÓA ================= */
 S.pQ = ""; S.pGroup = ""; S.pFilter = "all";
+S.pMode = "menu";
+VIEWS.menu = function () { S.pMode = "menu"; S.pGroup = ""; VIEWS.products(); };
+VIEWS.ingredients = function () { S.pMode = "ing"; S.pGroup = ""; VIEWS.products(); };
 VIEWS.products = function () {
-  const all = [...S.products.values()];
+  const ING = S.pMode === "ing";
+  const all = [...S.products.values()].filter(p => ING ? p.ingredient && !p.isCombo : !p.ingredient);
   const owner = seeCost();
   let val = 0, low = 0, out = 0, near = 0, exp = 0, combos = 0, hidden = 0;
   for (const p of all) {
@@ -145,16 +149,16 @@ VIEWS.products = function () {
   items.sort((a, b) => F === "near" || F === "exp" ? ((expInfo(a).near || "9") .localeCompare(expInfo(b).near || "9")) : rank(a) - rank(b) || a.name.localeCompare(b.name, "vi"));
   const show = items.slice(0, 400);
   $("#main").innerHTML = `<div class="page">
-    <div class="head"><h1>Hàng hóa</h1>${impBtn("products")}
+    <div class="head"><h1>${ING ? "Nguyên liệu &amp; kho" : "Thực đơn"}</h1>${impBtn("products")}
       <a class="btn sm" href="/api/export/products" download>Xuất Excel</a>
       ${exp && can("stock") ? `<button class="btn sm danger" data-act="dispose" data-confirm="Bấm lần nữa: hủy toàn bộ lô hết hạn">Xuất hủy hàng hết hạn (${exp})</button>` : ""}
-      ${can("stock") ? `<button class="btn sm" data-act="imgBulk">Nhập ảnh hàng loạt</button>` : ""}${can("stock") ? `<button class="btn sm" data-act="newCombo">+ Combo</button><button class="btn sm pri" data-act="newProduct">+ Mặt hàng</button>` : ""}</div>
-    <div class="stats">${stat("all", "Mặt hàng đang bán", fmt(all.length - combos - hidden))}
+      ${can("stock") ? `<button class="btn sm" data-act="imgBulk">Nhập ảnh hàng loạt</button>` : ""}${can("stock") ? `${ING ? `<button class="btn sm pri" data-act="newIngredient">+ Nguyên liệu</button>` : `<button class="btn sm" data-act="newCombo">+ Món có công thức</button><button class="btn sm pri" data-act="newProduct">+ Món / đồ uống</button>`}` : ""}</div>
+    <div class="stats">${stat("all", ING ? "Nguyên liệu" : "Món đang bán", fmt(all.length - combos - hidden))}
       ${owner ? `<div class="stat"><div class="k">Giá trị tồn (giá vốn)</div><div class="v">${money(val)}</div></div>` : ""}
       ${stat("low", "Sắp hết", low, "warn")}${stat("out", "Hết hàng", out, "bad")}${stat("near", `Cận date (≤${S.settings.expWarn || 30} ngày)`, near, "warn")}${stat("exp", "Có lô hết hạn", exp, "bad")}${stat("combo", "Combo", combos)}${hidden ? stat("hidden", "Ngừng bán", hidden) : ""}</div>
     <div class="row" style="margin:12px 0 8px"><div class="search grow" style="min-width:220px">${icon("search")}<input id="pQ" class="in" type="search" autocomplete="off" placeholder="Tìm tên, mã hàng, mã vạch, vị trí" value="${esc(S.pQ)}"></div>
       <select id="pGroup" class="in" style="width:auto"><option value="">Tất cả nhóm</option>${gs.map(g => `<option ${g === S.pGroup ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
-    ${!all.length ? `<div class="empty"><b>Kho đang trống</b>Lấy danh mục hàng từ file Excel xuất ra từ KiotViet / MISA, hoặc thêm từng mặt hàng.<div class="row" style="justify-content:center;margin-top:12px">${impBtn("products", "pri")}</div></div>` : !items.length ? `<div class="empty">Không có mặt hàng nào khớp bộ lọc.</div>` :
+    ${!all.length ? `<div class="empty"><b>${ING ? "Chưa có nguyên liệu" : "Thực đơn đang trống"}</b>${ING ? "Thêm nguyên liệu (thịt, rau, gia vị, bia thùng…) để món có công thức tự trừ kho khi bán." : "Thêm món và đồ uống, hoặc lấy danh mục từ file Excel."}<div class="row" style="justify-content:center;margin-top:12px">${impBtn("products", "pri")}</div></div>` : !items.length ? `<div class="empty">Không có mặt hàng nào khớp bộ lọc.</div>` :
     `<div class="tbl"><table><thead><tr><th>Mặt hàng</th><th>Nhóm</th><th class="r">Tồn kho</th>${owner ? '<th class="r">Giá vốn</th>' : ""}<th class="r">Giá bán</th><th>Hạn dùng gần nhất</th><th>Tình trạng</th></tr></thead><tbody>${show.map(p => {
       const st = prodStatus(p), e = expInfo(p);
       return `<tr class="click" data-act="${can("stock") ? "editProduct" : "viewProduct"}" data-id="${esc(p.id)}"><td><div class="pn">${p.img ? `<img class="pthumb" loading="lazy" alt="" src="${esc(imgUrl(p))}">` : ""}${p.isCombo ? '<span class="pill blue">combo</span> ' : ""}${esc(p.name)}</div><div class="ps">${esc(p.code)}${p.barcode ? " · " + esc(p.barcode) : ""}${p.location ? " · " + esc(p.location) : ""}${(p.units || []).length ? " · " + p.units.map(u => `1 ${esc(u.name)} = ${fq(u.ratio)} ${esc(p.unit)}`).join(", ") : ""}</div></td>
@@ -194,7 +198,8 @@ function openProductForm(p) {
   renderProductForm();
 }
 ACT.newProduct = b => { closeSheet(); openProductForm({ id: "", name: b?.dataset?.name || "", barcode: b?.dataset?.barcode || "", unit: "gói", group: S.pGroup || "", price: "", cost: "", min: 5, units: [], items: [], lots: [], isCombo: false, _new: true, setStock: "", stockExp: "" }); };
-ACT.newCombo = () => openProductForm({ id: "", name: "", unit: "combo", group: "Combo", price: "", isCombo: true, units: [], items: [], lots: [], _new: true });
+ACT.newIngredient = () => { closeSheet(); openProductForm({ id: "", name: "", unit: "kg", group: S.pGroup || "Nguyên liệu", price: "", cost: "", min: 5, ingredient: true, units: [], items: [], lots: [], isCombo: false, _new: true, setStock: "", stockExp: "" }); };
+ACT.newCombo = () => openProductForm({ id: "", name: "", unit: "phần", group: S.pGroup || "Món ăn", price: "", isCombo: true, units: [], items: [], lots: [], _new: true });
 ACT.editProduct = b => { const p = S.products.get(b.dataset.id); if (p) openProductForm(p); };
 function renderProductForm() {
   const f = S.pf, isNew = !f.id;
@@ -203,10 +208,10 @@ function renderProductForm() {
   const comboCost = f.items.reduce((a, it) => { const p = S.products.get(it.pid); return a + (p ? (p.cost || 0) * it.qty : 0); }, 0);
   const comboRetail = f.items.reduce((a, it) => { const p = S.products.get(it.pid); return a + (p ? p.price * it.qty : 0); }, 0);
   const td = dkey();
-  openSheet(`<div class="sheet-h"><h2>${f.isCombo ? (isNew ? "Combo mới" : "Sửa combo") : isNew ? "Mặt hàng mới" : "Sửa mặt hàng"}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+  openSheet(`<div class="sheet-h"><h2>${f.isCombo ? (isNew ? "Món có công thức mới" : "Sửa món có công thức") : f.ingredient ? (isNew ? "Nguyên liệu mới" : "Sửa nguyên liệu") : isNew ? "Món / đồ uống mới" : "Sửa món / đồ uống"}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
   <form id="pForm" class="stack" autocomplete="off">
     <div class="grid2">
-      <div class="field full"><label for="pf-name">Tên ${f.isCombo ? "combo" : "hàng"} *</label><input id="pf-name" class="in" data-in="pf" data-f="name" required value="${esc(f.name)}" placeholder="${f.isCombo ? "vd Combo bữa sáng" : "vd Mì Hảo Hảo tôm chua cay"}"></div>
+      <div class="field full"><label for="pf-name">Tên ${f.isCombo ? "món" : f.ingredient ? "nguyên liệu" : "món / đồ uống"} *</label><input id="pf-name" class="in" data-in="pf" data-f="name" required value="${esc(f.name)}" placeholder="${f.isCombo ? "vd Lẩu thái hải sản" : f.ingredient ? "vd Thịt bò" : "vd Bia Tiger lon"}"></div>
       <div class="field"><label for="pf-code">Mã hàng</label><input id="pf-code" class="in" data-in="pf" data-f="code" value="${esc(f.code || "")}" placeholder="để trống: tự tạo"></div>
       ${f.isCombo ? "" : `<div class="field"><label for="pf-bar">Mã vạch</label><input id="pf-bar" class="in num" data-in="pf" data-f="barcode" value="${esc(f.barcode || "")}" placeholder="quét hoặc gõ"></div>`}
       <div class="field"><label for="pf-group">Nhóm hàng</label><input id="pf-group" class="in" list="dlGroup" data-in="pf" data-f="group" value="${esc(f.group || "")}"><datalist id="dlGroup">${gl.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
@@ -222,10 +227,10 @@ function renderProductForm() {
         <button type="button" class="btn sm" data-act="pfImgPick">Chọn hoặc chụp ảnh</button><button type="button" class="btn sm" data-act="pfImgDel" id="pfImgDel"${pfHasImg(f) ? "" : " hidden"}>Xóa ảnh</button>
         <input type="file" id="pfImgFile" accept="image/*" hidden></div><div class="ps">Ảnh tự thu nhỏ cho nhẹ. Hiện ở màn hình bán hàng và danh sách hàng, không in lên hóa đơn.</div></div>
     </div>
-    ${f.isCombo ? `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Mặt hàng trong combo</legend>
+    ${f.isCombo ? `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Công thức: nguyên liệu trong 1 phần</legend>
       ${f.items.map((it, i) => { const p = S.products.get(it.pid); return `<div class="row"><span class="grow pn">${esc(p ? p.name : "(đã xóa)")}</span><input class="in sm r num" style="width:80px" data-in="pfi" data-i="${i}" value="${fq(it.qty)}" inputmode="decimal" aria-label="Số lượng"><span class="ps" style="width:44px">${esc(p ? p.unit : "")}</span><button type="button" class="x" data-act="pfItemRm" data-i="${i}" aria-label="Bỏ">×</button></div>`; }).join("") || '<div class="ps">Chưa có mặt hàng nào.</div>'}
       <div class="row"><button type="button" class="btn sm" data-act="pfItemAdd">+ Thêm mặt hàng</button><span class="grow"></span><span class="ps num">Giá lẻ cộng lại ${money(comboRetail)}${seeCost() ? ` · vốn ${money(comboCost)}` : ""}</span></div>
-      <div class="ps">Bán combo sẽ tự trừ kho từng mặt hàng bên trong.</div></fieldset>` :
+      <div class="ps">Bán 1 phần sẽ tự trừ kho từng nguyên liệu theo công thức.</div></fieldset>` :
     `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Đơn vị lớn (thùng, lốc, cây…)</legend>
       <div class="ps">Ví dụ bán cả gói lẫn hộp: Đơn vị tính = <b>gói</b>; ở đây thêm đơn vị lớn tên <b>Hộp</b>, <b>1 Hộp = 18 gói</b>.</div>
       ${f.units.map((u, i) => `<div class="grid3" style="grid-template-columns:1fr 90px 1fr 1fr 30px;align-items:end">
@@ -242,8 +247,8 @@ function renderProductForm() {
     ${!isNew && f.lots.length ? `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Lô hàng theo hạn sử dụng</legend>
       ${f.lots.slice().sort((a, b) => a.exp.localeCompare(b.exp)).map(l => { const i = f.lots.indexOf(l); const left = daysTo(l.exp); return `<div class="row"><input type="date" class="in sm" style="width:auto" data-in="pfl" data-i="${i}" value="${esc(l.exp)}" aria-label="Hạn sử dụng"><span class="num"><b>${fq(l.qty)}</b> ${esc(f.unit)}</span><span class="pill ${l.exp < td ? "red" : left <= (S.settings.expDanger || 7) ? "red" : left <= (S.settings.expWarn || 30) ? "amber" : "green"}">${l.exp < td ? "đã hết hạn" : "còn " + left + " ngày"}</span><span class="ps grow">nhập ${vnDate(l.in)}</span><button type="button" class="x" data-act="pfLotRm" data-i="${i}" title="Bỏ theo dõi hạn lô này">×</button></div>`; }).join("")}
       <div class="ps">Phần tồn không thuộc lô nào: ${fq(Math.max(0, f.stock - f.lots.reduce((a, l) => a + l.qty, 0)))} ${esc(f.unit)}. Bán hàng tự trừ lô hạn gần nhất trước.</div></fieldset>` : ""}`}
-    <div class="grid2"><div class="field"><label for="pf-station">Chế biến ở (in phiếu gọi món)</label><select id="pf-station" class="in" data-in="pf" data-f="station"><option value="">Không in (nước đóng chai, món lấy ngay)</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}" ${f.station === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
-    <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>
+    ${f.ingredient ? "" : `<div class="grid2"><div class="field"><label for="pf-station">Chế biến ở (in phiếu gọi món)</label><select id="pf-station" class="in" data-in="pf" data-f="station"><option value="">Không in (nước đóng chai, món lấy ngay)</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}" ${f.station === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+    <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>`}
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
     <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
   </form>`, { wide: true, focus: isNew ? "#pf-name" : null });
@@ -280,12 +285,12 @@ ACT.pfUnitAdd = () => { S.pf.units.push({ name: "thùng", ratio: "", price: "", 
 ACT.pfUnitRm = b => { S.pf.units.splice(+b.dataset.i, 1); renderProductForm(); };
 ACT.pfLotRm = b => { S.pf.lots.splice(+b.dataset.i, 1); renderProductForm(); };
 ACT.pfItemRm = b => { S.pf.items.splice(+b.dataset.i, 1); renderProductForm(); };
-ACT.pfItemAdd = () => { const f = S.pf; pickProduct(pid => { const p = S.products.get(pid); if (p && !p.isCombo) f.items.push({ pid, qty: 1 }); else toast("Không thể lồng combo vào combo", true); S.pf = f; renderProductForm(); }, "Thêm vào combo"); };
+ACT.pfItemAdd = () => { const f = S.pf; pickProduct(pid => { const p = S.products.get(pid); if (p && !p.isCombo) f.items.push({ pid, qty: 1 }); else toast("Công thức chỉ gồm nguyên liệu hoặc món đơn, không lồng món có công thức", true); S.pf = f; renderProductForm(); }, "Thêm nguyên liệu vào công thức"); };
 async function saveProductForm() {
   const f = S.pf;
   const body = {
     id: f.id || "", code: f.code || "", name: f.name, group: f.group || "", unit: f.isCombo ? (f.unit || "combo") : f.unit, barcode: f.barcode || "", location: f.location || "", alias: f.alias || "",
-    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed,
+    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed, ingredient: !!f.ingredient,
     units: (f.units || []).map(u => ({ name: String(u.name || "").trim(), ratio: parseQty(u.ratio), price: parseMoney(u.price), barcode: String(u.barcode || "").trim() })),
     items: (f.items || []).map(it => ({ pid: it.pid, qty: parseQty(it.qty) })),
   };
@@ -297,7 +302,7 @@ async function saveProductForm() {
   }
   { const bu = String(body.unit || "").trim().toLowerCase(), dup = body.units.find(u => u.name && u.ratio > 1 && u.name.toLowerCase() === bu);
     if (dup) return toast(`Đơn vị lớn "${dup.name}" đang trùng đơn vị tính "${body.unit}". Hãy đổi Đơn vị tính thành đơn vị nhỏ nhất (vd gói), đơn vị lớn là ${dup.name} = ${fq(dup.ratio)} gói.`, true); }
-  if (!body.price && !body.weighed && !confirmZero()) return;
+  if (!body.price && !body.weighed && !body.ingredient && !confirmZero()) return;
   const r = await run(() => api("POST", "/api/products", body), f.id ? "Đã lưu " + body.name : "Đã thêm " + body.name);
   if (r) {
     if (f._img) await run(() => api("POST", "/api/products/images", { items: [{ pid: r.id, data: f._img }] }));

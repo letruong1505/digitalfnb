@@ -38,6 +38,10 @@ const store = {
 };
 
 const IC = {
+  kds: '<path d="M4 11h16v2a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM8 7c0-1.5 1-1.5 1-3M12 7c0-1.5 1-1.5 1-3M16 7c0-1.5 1-1.5 1-3"/>',
+  resv: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  menu: '<path d="M5 3v18M5 3c3 0 4 3 4 6s-1 4-4 4M17 3v18M17 3c-2 0-3 3-3 6h6"/>',
+  ingredients: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   dine: '<path d="M4 10h16M6 10v9M18 10v9M3 10l1-5h16l1 5"/>',
   dinecfg: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   pos: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
@@ -62,9 +66,9 @@ const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="
 
 // Mục thứ ba: quyền cần có (nhiều quyền cách nhau "|"; có một trong số đó là được; bỏ trống = ai cũng vào được)
 const NAV = [
-  ["dine", "Sơ đồ bàn", "sell"], ["pos", "Bán nhanh", "sell"], ["orders", "Đơn đặt / Zalo", "sell"], ["products", "Hàng hóa"], ["receipts", "Nhập hàng", "stock|money"], ["inin", "Hóa đơn đầu vào", "tax"], ["counts", "Kiểm kho", "stock"],
-  ["customers", "Khách hàng", "sell|money"], ["suppliers", "Nhà cung cấp", "stock|money"], ["cash", "Sổ quỹ", "money"], ["report", "Báo cáo", "report"], ["combos", "Combo & khuyến mãi", "manage|marketing"],
-  ["dinecfg", "Khu, bàn & trạm in", "manage"], ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"],
+  ["dine", "Sơ đồ bàn", "sell"], ["kds", "Bếp / Bar", "sell"], ["resv", "Đặt bàn", "sell"], ["pos", "Bán nhanh", "sell"], ["orders", "Đơn đặt / Zalo", "sell"], ["menu", "Thực đơn", "stock"], ["ingredients", "Nguyên liệu & kho", "stock"],
+  ["receipts", "Nhập nguyên liệu", "stock|money"], ["counts", "Kiểm kho", "stock"], ["customers", "Khách hàng", "sell|money"], ["suppliers", "Nhà cung cấp", "stock|money"], ["cash", "Sổ quỹ", "money"], ["report", "Báo cáo", "report"],
+  ["combos", "Giờ vàng & khuyến mãi", "manage|marketing"], ["inin", "Hóa đơn đầu vào", "tax"], ["dinecfg", "Khu, bàn & trạm in", "manage"], ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"],
 ];
 const ROLE_NAME = { owner: "Chủ cửa hàng", manager: "Quản lý", cashier: "Thu ngân", warehouse: "Thủ kho", accountant: "Kế toán" };
 const PERM_PRESET = { owner: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], manager: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], cashier: ["sell"], warehouse: ["stock", "cost"], accountant: ["money", "report", "tax", "cost"] };
@@ -316,7 +320,7 @@ function navBadge(k) {
 }
 function renderShell() {
   const nav = NAV.filter(navOK).map(([k, t], i) =>
-    (k === "combos" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
+    (k === "combos" || k === "inin" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
   const d = new Date();
   $("#app").innerHTML = `<div class="shell">
     <aside class="side"><div class="brand"><small>Digital FnB</small><b id="shopName">${esc(S.settings.shopName || "Digital FnB")}</b><span class="num">${WD[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}</span></div>
@@ -333,7 +337,7 @@ function renderNav() {
     (k === "combos" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
   const b = $("#bottom");
   if (b) {
-    const main = [["dine", "Bàn"], ["pos", "Bán nhanh"], ["products", "Hàng hóa"], ["customers", "Sổ nợ"]];
+    const main = [["dine", "Bàn"], ["kds", "Bếp/Bar"], ["resv", "Đặt bàn"], ["menu", "Thực đơn"]];
     const inMain = main.some(m => m[0] === S.view);
     b.innerHTML = main.map(([k, t]) => `<button data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}${t}${navBadge(k)}</button>`).join("") +
       `<button data-act="moreMenu" aria-current="${inMain ? "false" : "page"}">${icon("more")}Thêm</button>`;

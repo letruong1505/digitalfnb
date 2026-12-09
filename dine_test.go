@@ -148,3 +148,42 @@ func TestTicketHTML(t *testing.T) {
 		}
 	}
 }
+
+func TestKitchenReadyAndResv(t *testing.T) {
+	db, _ := OpenDB(t.TempDir())
+	owner := &User{ID: "o", Name: "Chủ", Role: "owner"}
+	dish, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Gỏi", Unit: "dĩa", Price: 50000, Station: "bep"}}, owner)
+	water, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước", Unit: "chai", Price: 10000}}, owner)
+	ar, _ := db.SaveArea(Area{Name: "Tầng 1"})
+	t1, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B1"})
+	t2, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B2"})
+	b, _ := db.BillOpen(t1.ID, 2, owner)
+	b, _, _ = db.BillEdit(b.ID, BillEdit{Ops: []BillOp{{Op: "add", PID: dish.ID, Qty: 3}, {Op: "add", PID: water.ID, Qty: 1}}}, owner)
+	b, _, _ = db.BillSend(b.ID, owner)
+	var dl, wl BillLine
+	for _, l := range b.Lines { if l.PID == dish.ID { dl = l } else { wl = l } }
+	if dl.Ready != 0 || dl.SentAt == 0 { t.Fatalf("món bếp chưa làm: %+v", dl) }
+	if wl.Ready != wl.Sent { t.Fatalf("món không qua trạm coi như ra luôn: %+v", wl) }
+	b, err := db.BillReady(b.ID, []string{dl.ID}, false, owner)
+	if err != nil { t.Fatal(err) }
+	for _, l := range b.Lines { if l.PID == dish.ID && l.Ready != 3 { t.Fatalf("ready %v", l.Ready) } }
+	// hủy bớt 2 → ready không vượt sent
+	b, _, err = db.BillEdit(b.ID, BillEdit{Ops: []BillOp{{Op: "qty", Line: dl.ID, Qty: 1, Reason: "hết"}}}, owner)
+	if err != nil { t.Fatal(err) }
+	for _, l := range b.Lines { if l.PID == dish.ID && l.Ready != 1 { t.Fatalf("ready sau hủy %v", l.Ready) } }
+
+	// đặt bàn
+	at := nowMs() + 3600*1000
+	r, err := db.SaveResv(Resv{Name: "Anh Nam", Phone: "0900", Guests: 6, Time: at, TableID: t2.ID}, owner)
+	if err != nil { t.Fatal(err) }
+	if _, err := db.SaveResv(Resv{Name: "Chị Hoa", Time: at + 1800*1000, TableID: t2.ID}, owner); err == nil { t.Fatal("trùng bàn gần giờ phải lỗi") }
+	if _, err := db.SaveResv(Resv{Name: "Chị Hoa", Time: at + 3*3600*1000, TableID: t2.ID}, owner); err != nil { t.Fatal(err) }
+	if _, err := db.SeatResv(r.ID, t1.ID, owner); err == nil { t.Fatal("bàn B1 đang có khách") }
+	nb, err := db.SeatResv(r.ID, "", owner)
+	if err != nil || nb.TableName != "B2" || nb.Guests != 6 { t.Fatal(err, nb) }
+	if _, err := db.SeatResv(r.ID, "", owner); err == nil { t.Fatal("đã nhận bàn rồi") }
+	var got *Resv
+	db.Read(func(s *State) { got = s.Resvs[r.ID] })
+	if got.Status != "seated" || got.BillID != nb.ID { t.Fatalf("%+v", got) }
+	if err := db.CloseResv(r.ID, "noshow"); err == nil { t.Fatal("đã seated") }
+}

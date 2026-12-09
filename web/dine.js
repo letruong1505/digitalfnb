@@ -20,9 +20,9 @@ async function dineLoad(force) {
   return true;
 }
 async function dineRefresh(force) {
-  try { if (await dineLoad(force) && S.view === "dine" && !sheetOpen()) VIEWS.dine(true); } catch (e) { if (!e.net) toast(e.message, true); }
+  try { if (await dineLoad(force) && !sheetOpen()) { if (S.view === "dine") VIEWS.dine(true); else if (S.view === "kds") VIEWS.kds(true); else if (S.view === "resv") VIEWS.resv(true); } } catch (e) { if (!e.net) toast(e.message, true); }
 }
-setInterval(() => { if (S.view === "dine" && S.me && !document.hidden && !sheetOpen()) dineRefresh(); }, 3000);
+setInterval(() => { if ((S.view === "dine" || S.view === "kds" || S.view === "resv") && S.me && !document.hidden && !sheetOpen()) dineRefresh(); }, 3000);
 
 VIEWS.dine = function (soft) {
   if (S.offline) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ. Sơ đồ bàn cần kết nối để các máy cùng thấy một đơn. Kết nối lại rồi thử.</div></div>`; return; }
@@ -38,12 +38,14 @@ function dMap() {
   const tbl = D.tables.filter(t => !S.dArea || t.areaId === S.dArea);
   const take = D.bills.filter(b => !b.tableId);
   const busy = D.tables.filter(t => dTableBill(t.id)).length;
+  const now = Date.now();
+  const rvOf = tid => (D.resvs || []).filter(r => r.tableId === tid && r.time > now - 3600000 && r.time < now + 3 * 3600000).sort((a, b) => a.time - b.time)[0];
   const tile = t => {
-    const b = dTableBill(t.id), ar = areas.find(a => a.id === t.areaId);
+    const b = dTableBill(t.id), ar = areas.find(a => a.id === t.areaId), rv = !b && rvOf(t.id);
     const warn = b && (b.unprinted || []).length;
     return `<button class="tbl ${b ? "busy" : ""}" data-act="dOpenTable" data-id="${esc(t.id)}"><b>${esc(t.name)}</b>
       ${b ? `<span class="num">${money(dTotal(b))}</span><span class="ps">${b.guests ? b.guests + " khách · " : ""}${dAgo(b.opened)}${dUnsent(b) ? ` · <b style="color:var(--amber)">${fq(dUnsent(b))} chưa gửi</b>` : ""}</span>${warn ? `<span class="pill red">Chưa in phiếu</span>` : ""}`
-        : `<span class="ps">Trống${t.seats ? " · " + t.seats + " chỗ" : ""}</span>`}${!S.dArea && ar ? `<span class="ps" style="opacity:.6">${esc(ar.name)}</span>` : ""}</button>`;
+        : rv ? `<span class="pill amber">Đặt ${hm(rv.time)}</span><span class="ps">${esc(rv.name)}${rv.guests ? " · " + rv.guests + " khách" : ""}</span>` : `<span class="ps">Trống${t.seats ? " · " + t.seats + " chỗ" : ""}</span>`}${!S.dArea && ar ? `<span class="ps" style="opacity:.6">${esc(ar.name)}</span>` : ""}</button>`;
   };
   $("#main").innerHTML = `<div class="page" style="max-width:none">
     <div class="row" style="margin-bottom:10px"><h1 style="margin:0" class="grow">Sơ đồ bàn <small class="muted" style="font-size:14px;font-weight:500">${busy}/${D.tables.length} bàn có khách</small></h1>
@@ -58,7 +60,15 @@ async function dOpen(tableId) {
   if (!b) return;
   await dineLoad(true); S.dBill = b.id; S.dTab = "menu"; S.dQ = ""; render();
 }
-ACT.dOpenTable = b => dOpen(b.dataset.id);
+ACT.dOpenTable = b => {
+  const id = b.dataset.id, now = Date.now();
+  const rv = !dTableBill(id) && (S.dine.resvs || []).filter(r => r.tableId === id && r.time > now - 3600000 && r.time < now + 3 * 3600000).sort((a, c) => a.time - c.time)[0];
+  if (!rv) return dOpen(id);
+  openSheet(`<div class="sheet-h"><h2>Bàn đã được đặt</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <p style="margin:0"><b>${esc(rv.name)}</b>${rv.phone ? " · " + esc(rv.phone) : ""} · ${rv.guests || "?"} khách · ${hm(rv.time)}${rv.note ? "<br>" + esc(rv.note) : ""}</p>
+    <div class="stack"><button class="btn pri" data-act="rvSeat" data-id="${esc(rv.id)}">Khách đã đến, mở bàn</button><button class="btn" data-act="dOpenForce" data-id="${esc(id)}">Mở bàn cho khách khác</button><button class="btn" data-act="close">Đóng</button></div>`);
+};
+ACT.dOpenForce = b => { closeSheet(); dOpen(b.dataset.id); };
 ACT.dTake = () => dOpen("");
 ACT.dOpenBill = b => { S.dBill = b.dataset.id; S.dTab = "menu"; render(); };
 ACT.dBack = () => { S.dBill = ""; dineRefresh(true); render(); };
@@ -69,11 +79,11 @@ function vnLower(s) { return String(s || "").toLowerCase().normalize("NFD").repl
 function dOrder(soft) {
   const b = dBillOf(S.dBill); if (!b) { S.dBill = ""; return dMap(); }
   const keepQ = soft && document.activeElement && document.activeElement.id === "dQ";
-  const groups = [...new Set([...S.products.values()].filter(p => !p.hidden).map(p => p.group || "Khác"))].sort();
-  const items = [...S.products.values()].filter(p => !p.hidden && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
+  const groups = [...new Set([...S.products.values()].filter(p => !p.hidden && !p.ingredient).map(p => p.group || "Khác"))].sort();
+  const items = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
   const un = b.lines.filter(l => l.qty - l.sent > 1e-9).length, tot = dTotal(b);
   const lines = b.lines.map(l => `<div class="dl ${l.sent >= l.qty ? "sent" : ""}"><div class="grow" data-act="dLine" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.note ? `<div class="ps">→ ${esc(l.note)}</div>` : ""}
-      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.sent >= l.qty ? ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}</span>` : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
+      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}${l.station ? ", đang làm" : ""}</span>`) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
       <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
       <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
@@ -319,3 +329,93 @@ ACT.dcTbl = el => {
   $("#dtForm").onsubmit = async e => { e.preventDefault(); if (await run(() => api("POST", "/api/tables", Object.assign({}, t, { name: $("#dt-n").value, seats: +$("#dt-s").value || 0, areaId: $("#dt-a").value })))) { closeSheet(); VIEWS.dinecfg(); } };
 };
 ACT.dcTblDel = async el => { if (await run(() => api("DELETE", "/api/tables/" + el.dataset.id), "Đã xóa bàn")) VIEWS.dinecfg(); };
+
+/* ---------- màn hình bếp / bar ---------- */
+S.kStation = store.get("kStation", ""); S.kPrev = -1;
+function kBeep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(c.currentTime + 0.25); } catch (e) {} }
+VIEWS.kds = function (soft) {
+  if (S.offline) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ.</div></div>`; return; }
+  if (!S.dine.loaded) { $("#main").innerHTML = `<div class="page"><div class="muted">Đang tải…</div></div>`; dineRefresh(true); return; }
+  const sts = S.settings.stations || [];
+  const now = Date.now();
+  const tickets = [];
+  for (const b of S.dine.bills) {
+    const ls = b.lines.filter(l => l.station && l.sent - (l.ready || 0) > 1e-9 && (!S.kStation || l.station === S.kStation));
+    if (ls.length) tickets.push({ b, ls, t: Math.min(...ls.map(l => l.sentAt || b.opened)) });
+  }
+  tickets.sort((a, c) => a.t - c.t);
+  const pend = tickets.reduce((a, t) => a + t.ls.length, 0);
+  if (soft && S.kPrev >= 0 && pend > S.kPrev) kBeep();
+  S.kPrev = pend;
+  const cnt = id => S.dine.bills.reduce((a, b) => a + b.lines.filter(l => l.station === id && l.sent - (l.ready || 0) > 1e-9).length, 0);
+  $("#main").innerHTML = `<div class="page" style="max-width:none">
+    <div class="row" style="margin-bottom:10px"><h1 style="margin:0" class="grow">Bếp / Bar <small class="muted" style="font-size:14px;font-weight:500">${pend} món đang chờ</small></h1></div>
+    <div class="chips" style="margin-bottom:12px"><button class="chip" aria-pressed="${!S.kStation}" data-act="kStation" data-id="">Tất cả<span class="c">${sts.reduce((a, t) => a + cnt(t.id), 0)}</span></button>${sts.map(t => `<button class="chip" aria-pressed="${S.kStation === t.id}" data-act="kStation" data-id="${esc(t.id)}">${esc(t.name)}<span class="c">${cnt(t.id)}</span></button>`).join("")}</div>
+    ${tickets.length ? `<div class="ktix">${tickets.map(({ b, ls, t }) => { const m = Math.floor((now - t) / 60000), cls = m >= 25 ? "late" : m >= 15 ? "warn" : "";
+      return `<div class="kt ${cls}"><div class="row"><b class="grow" style="font-size:18px">${esc(b.tableName)}</b><span class="pill ${m >= 25 ? "red" : m >= 15 ? "amber" : "green"}">${m} phút</span></div>
+        <div class="ps">${esc(b.areaName || "")}${b.guests ? " · " + b.guests + " khách" : ""} · ${esc(b.code)}</div>
+        ${ls.map(l => `<div class="kl"><div class="grow"><b>${fq(l.sent - (l.ready || 0))} × ${esc(l.name)}</b>${l.note ? `<div class="ps" style="color:var(--amber)">→ ${esc(l.note)}</div>` : ""}${S.kStation ? "" : `<div class="ps">${esc(stName(l.station))}</div>`}</div><button class="btn sm pri" data-act="kDone" data-bill="${esc(b.id)}" data-line="${esc(l.id)}">Xong</button></div>`).join("")}
+        ${ls.length > 1 ? `<button class="btn grow" data-act="kDoneAll" data-bill="${esc(b.id)}" data-lines="${esc(ls.map(l => l.id).join(","))}">Xong cả phiếu</button>` : ""}</div>`; }).join("")}</div>`
+    : `<div class="card" style="text-align:center">Không có món nào đang chờ. Món gọi và gửi từ sơ đồ bàn sẽ hiện ở đây.</div>`}</div>`;
+};
+ACT.kStation = b => { S.kStation = b.dataset.id; store.set("kStation", S.kStation); VIEWS.kds(); };
+async function kReady(bill, lines) { const r = await run(() => api("POST", `/api/bills/${bill}/ready`, { lines })); if (r) { await dineLoad(true); VIEWS.kds(true); } }
+ACT.kDone = b => kReady(b.dataset.bill, [b.dataset.line]);
+ACT.kDoneAll = b => kReady(b.dataset.bill, b.dataset.lines.split(","));
+
+/* ---------- đặt bàn ---------- */
+S.rvDay = dkey(); S.rv = [];
+async function rvLoad() { try { S.rv = await api("GET", "/api/resv"); } catch (e) { if (!e.net) toast(e.message, true); } }
+VIEWS.resv = async function (soft) {
+  if (S.offline) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ.</div></div>`; return; }
+  if (!soft || !S.dine.loaded) { try { await dineLoad(true); } catch (e) {} }
+  await rvLoad();
+  const day = r => dkey(new Date(r.time));
+  const list = S.rv.filter(r => day(r) === S.rvDay);
+  const upcoming = S.rv.filter(r => r.status === "booked" && day(r) !== S.rvDay).length;
+  const st = { booked: ["amber", "Chờ khách"], seated: ["green", "Đã nhận bàn"], cancelled: ["mute", "Đã hủy"], noshow: ["red", "Không đến"] };
+  $("#main").innerHTML = `<div class="page"><div class="head"><h1>Đặt bàn</h1><span class="grow"></span><button class="btn pri" data-act="rvEdit">+ Đặt bàn</button></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="rvDay" data-d="-1">‹</button><input id="rvDate" type="date" class="in" style="width:auto" value="${S.rvDay}"><button class="btn sm" data-act="rvDay" data-d="1">›</button><button class="btn sm" data-act="rvDay" data-d="0">Hôm nay</button>${upcoming ? `<span class="ps">${upcoming} lượt đặt ở ngày khác</span>` : ""}</div>
+    ${list.length ? `<div class="stack">${list.map(r => { const s = st[r.status] || ["mute", r.status]; return `<div class="card row" style="align-items:center;gap:12px"><b class="num" style="font-size:20px;min-width:58px">${hm(r.time)}</b>
+      <div class="grow"><b>${esc(r.name)}</b>${r.phone ? ` <a href="tel:${esc(r.phone)}" style="margin-left:10px">${esc(r.phone)}</a>` : ""}<div class="ps">${r.guests ? r.guests + " khách · " : ""}${r.tableName ? "Bàn " + esc(r.tableName) : "Chưa chọn bàn"}${r.note ? " · " + esc(r.note) : ""}</div></div>
+      <span class="pill ${s[0]}">${s[1]}</span>
+      ${r.status === "booked" ? `<button class="btn sm pri" data-act="rvSeat" data-id="${esc(r.id)}">Đã đến</button><button class="btn sm" data-act="rvEdit" data-id="${esc(r.id)}">Sửa</button><button class="btn sm" data-act="rvClose" data-id="${esc(r.id)}" data-s="noshow" data-confirm="Không đến?">Không đến</button><button class="btn sm danger" data-act="rvClose" data-id="${esc(r.id)}" data-s="cancelled" data-confirm="Bấm lần nữa để hủy">Hủy</button>` : ""}</div>`; }).join("")}</div>` : `<div class="card" style="text-align:center">Chưa có lượt đặt bàn nào trong ngày này.</div>`}</div>`;
+};
+ON_CHANGE.rvDate = el => { if (el.value) { S.rvDay = el.value; VIEWS.resv(); } };
+ACT.rvDay = b => { const d = +b.dataset.d; if (!d) S.rvDay = dkey(); else { const t = new Date(S.rvDay + "T12:00:00"); t.setDate(t.getDate() + d); S.rvDay = dkey(t); } VIEWS.resv(); };
+ACT.rvEdit = b => {
+  const r = (b && b.dataset && b.dataset.id) ? S.rv.find(x => x.id === b.dataset.id) : null;
+  const t0 = r ? new Date(r.time) : new Date(S.rvDay + "T19:00:00");
+  openSheet(`<div class="sheet-h"><h2>${r ? "Sửa lượt đặt" : "Đặt bàn mới"}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <form id="rvForm" class="stack"><div class="grid2"><div class="field"><label for="rv-n">Tên khách *</label><input id="rv-n" class="in" required value="${esc(r ? r.name : "")}"></div>
+    <div class="field"><label for="rv-p">Số điện thoại</label><input id="rv-p" class="in num" inputmode="tel" value="${esc(r ? r.phone : "")}"></div>
+    <div class="field"><label for="rv-d">Ngày</label><input id="rv-d" type="date" class="in" required value="${dkey(t0)}"></div>
+    <div class="field"><label for="rv-t">Giờ đến</label><input id="rv-t" type="time" class="in" required value="${pad(t0.getHours())}:${pad(t0.getMinutes())}"></div>
+    <div class="field"><label for="rv-g">Số khách</label><input id="rv-g" class="in num" inputmode="numeric" value="${r && r.guests ? r.guests : ""}"></div>
+    <div class="field"><label for="rv-b">Bàn giữ chỗ</label><select id="rv-b" class="in"><option value="">Chưa chọn bàn</option>${S.dine.areas.map(a => `<optgroup label="${esc(a.name)}">${S.dine.tables.filter(t => t.areaId === a.id).map(t => `<option value="${esc(t.id)}" ${r && r.tableId === t.id ? "selected" : ""}>${esc(t.name)}${t.seats ? " (" + t.seats + " chỗ)" : ""}</option>`).join("")}</optgroup>`).join("")}</select></div></div>
+    <div class="field"><label for="rv-o">Ghi chú</label><input id="rv-o" class="in" value="${esc(r ? r.note || "" : "")}" placeholder="vd sinh nhật, cần ghế trẻ em"></div>
+    <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="close">Đóng</button><button class="btn pri">Lưu</button></div></form>`, { focus: "#rv-n" });
+  $("#rvForm").onsubmit = async e => {
+    e.preventDefault();
+    const time = new Date($("#rv-d").value + "T" + $("#rv-t").value + ":00").getTime();
+    const o = await run(() => api("POST", "/api/resv", { id: r ? r.id : "", name: $("#rv-n").value, phone: $("#rv-p").value, guests: Math.floor(parseQty($("#rv-g").value)), time, tableId: $("#rv-b").value, note: $("#rv-o").value }), "Đã lưu lượt đặt bàn");
+    if (o) { closeSheet(); S.rvDay = dkey(new Date(o.time)); await dineLoad(true); if (S.view === "resv") VIEWS.resv(); else if (S.view === "dine") VIEWS.dine(true); }
+  };
+};
+ACT.rvClose = async b => { if (await run(() => api("POST", `/api/resv/${b.dataset.id}/close`, { status: b.dataset.s }), "Đã cập nhật")) { await dineLoad(true); VIEWS.resv(true); } };
+ACT.rvSeat = async b => {
+  let rv = S.rv.find(x => x.id === b.dataset.id) || (S.dine.resvs || []).find(x => x.id === b.dataset.id);
+  if (!rv) return;
+  let tid = rv.tableId;
+  if (!tid) {
+    const free = S.dine.tables.filter(t => !dTableBill(t.id));
+    return openSheet(`<div class="sheet-h"><h2>Xếp ${esc(rv.name)} vào bàn</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+      <div class="tbls">${free.map(t => `<button class="tbl" data-act="rvSeatAt" data-id="${esc(rv.id)}" data-t="${esc(t.id)}"><b>${esc(t.name)}</b><span class="ps">${t.seats ? t.seats + " chỗ" : "Trống"}</span></button>`).join("") || '<div class="muted">Không còn bàn trống</div>'}</div>`, { wide: true });
+  }
+  return rvSeatGo(rv.id, tid);
+};
+ACT.rvSeatAt = b => rvSeatGo(b.dataset.id, b.dataset.t);
+async function rvSeatGo(id, tid) {
+  const o = await run(() => api("POST", `/api/resv/${id}/seat`, { tableId: tid }), "Đã mở bàn cho khách");
+  if (o) { closeSheet(); await dineLoad(true); S.dBill = o.id; S.dTab = "menu"; go("dine"); }
+}
