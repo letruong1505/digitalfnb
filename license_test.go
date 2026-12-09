@@ -78,14 +78,14 @@ func TestLicenseClaim(t *testing.T) {
 	key := signLic(priv, License{V: 1, Prod: "fnb", ID: "NL-9", Machine: "AAAA-BBBB-CCCC-DDDD", Shop: "F", Plan: "hddt", Iss: "x"})
 	paid := false
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/claim" || r.URL.Query().Get("sp") != "shop" || r.URL.Query().Get("m") != "AAAA-BBBB-CCCC-DDDD" { w.WriteHeader(404); return }
+		if r.URL.Path != "/api/claim" || r.URL.Query().Get("sp") != "fnb" || r.URL.Query().Get("m") != "AAAA-BBBB-CCCC-DDDD" { w.WriteHeader(404); return }
 		if !paid { w.Write([]byte(`{"ok":false}`)); return }
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "key": key})
 	}))
 	defer ts.Close()
 	os.Setenv("DS_BUY_URL", ts.URL)
 	defer os.Unsetenv("DS_BUY_URL")
-	if !strings.HasPrefix(buyURL("AAAA-BBBB-CCCC-DDDD"), ts.URL+"/mua?sp=shop&may=AAAA-BBBB-CCCC-DDDD") { t.Fatal("buyURL") }
+	if !strings.HasPrefix(buyURL("AAAA-BBBB-CCCC-DDDD"), ts.URL+"/mua?sp=fnb&may=AAAA-BBBB-CCCC-DDDD") { t.Fatal("buyURL") }
 	if _, got, err := licClaim(); err != nil || got { t.Fatalf("unpaid: %v %v", err, got) }
 	paid = true
 	st, got, err := licClaim()

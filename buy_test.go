@@ -23,6 +23,6 @@ func TestBuyProxy(t *testing.T) {
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), `"error"`) { t.Fatal("pass-through", rec.Code, rec.Body.String()) }
 	if gotPath != "/api/order" || gotBody != `{"a":1}` { t.Fatal(gotPath, gotBody) }
 	rec = httptest.NewRecorder()
-	buyProxy(rec, "GET", "/api/partner", "sp=shop&code=A", nil)
-	if gotQuery != "sp=shop&code=A" { t.Fatal(gotQuery) }
+	buyProxy(rec, "GET", "/api/partner", "sp=fnb&code=A", nil)
+	if gotQuery != "sp=fnb&code=A" { t.Fatal(gotQuery) }
 }

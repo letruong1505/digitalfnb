@@ -116,6 +116,7 @@ async function makeLicense(env, order) {
   }
   const lic = { v: 1, id: `NL-${today.slice(2).replace(/-/g, "")}-${randFrom("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 4)}`, m: fmtMachine(order.machine), shop: order.shop };
   if (order.mst) lic.mst = order.mst;
+  if (order.product === "fnb") lic.prod = "fnb"; // Digital FnB chỉ nhận mã có prod="fnb"
   lic.plan = env.PLAN === "co-ban" ? "co-ban" : "hddt";
   if (exp) lic.exp = exp;
   lic.iss = today;

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	buyProduct     = "shop"
+	buyProduct     = "fnb"
 	buyBaseDefault = "https://namlinh-banquyen.namlinh.workers.dev"
 )
 
