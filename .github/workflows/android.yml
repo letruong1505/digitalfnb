@@ -1,6 +1,6 @@
-name: Phát hành Digital Shop Android
+name: Phát hành Digital FnB Android
 
-# Chạy tay: GitHub → Actions → "Phát hành Digital Shop Android" → Run workflow.
+# Chạy tay: GitHub → Actions → "Phát hành Digital FnB Android" → Run workflow.
 # Dựng APK ký sẵn rồi đưa lên Cloudflare R2 (cùng thư mục với bản Windows) và đính kèm vào lần chạy.
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 env:
   R2_BUCKET: nam-linh-updates
-  R2_DIR: digitalshop
+  R2_DIR: digitalfnb
   PUBLIC_BASE: https://pub-ccfe83f2b7834443814836e1985185b3.r2.dev
 
 jobs:
@@ -38,8 +38,8 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           [ -n "$KS_B64" ] || { echo "Thiếu secret ANDROID_KEYSTORE_B64 (khóa ký APK)"; exit 1; }
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/digitalshop.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/digitalshop.jks" >> "$GITHUB_ENV"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/digitalfnb.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/digitalfnb.jks" >> "$GITHUB_ENV"
       - name: Dựng APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -49,16 +49,16 @@ jobs:
       - name: Đính kèm APK
         uses: actions/upload-artifact@v4
         with:
-          name: DigitalShop-Android
-          path: dist/DigitalShop-Android-*.apk
+          name: DigitalFnB-Android
+          path: dist/DigitalFnB-Android-*.apk
       - name: Đưa lên Cloudflare R2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          F=$(ls dist/DigitalShop-Android-*.apk | head -1); N=$(basename "$F")
+          F=$(ls dist/DigitalFnB-Android-*.apk | head -1); N=$(basename "$F")
           npx --yes wrangler@4 r2 object put "$R2_BUCKET/$R2_DIR/$N" --file "$F" --content-type application/vnd.android.package-archive --remote
-          V=${N#DigitalShop-Android-}; V=${V%.apk}
+          V=${N#DigitalFnB-Android-}; V=${V%.apk}
           printf '{"version":"%s","file":"%s"}\n' "$V" "$N" > dist/android-latest.json
           npx --yes wrangler@4 r2 object put "$R2_BUCKET/$R2_DIR/android-latest.json" --file dist/android-latest.json --content-type application/json --remote
           echo "Tải APK: $PUBLIC_BASE/$R2_DIR/$N"

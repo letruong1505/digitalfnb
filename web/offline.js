@@ -11,7 +11,7 @@ let _db = null;
 function idb() {
   if (_db) return _db;
   _db = new Promise((ok, no) => {
-    const r = indexedDB.open("digitalshop", 1);
+    const r = indexedDB.open("digitalfnb", 1);
     r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("outbox", { keyPath: "cid" }); };
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   });

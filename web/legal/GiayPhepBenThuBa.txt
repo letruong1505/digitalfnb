@@ -1,9 +1,9 @@
 GIẤY PHÉP CỦA CÁC THÀNH PHẦN BÊN THỨ BA TRONG DIGITAL SHOP 2.0
 (THIRD-PARTY SOFTWARE LICENSES)
 
-Digital Shop có sử dụng các thành phần dưới đây. Mỗi thành phần thuộc quyền của
+Digital FnB có sử dụng các thành phần dưới đây. Mỗi thành phần thuộc quyền của
 tác giả tương ứng và được dùng theo giấy phép của chính nó, chép nguyên văn
-bên dưới. Điều khoản sử dụng Digital Shop không hạn chế các quyền mà những giấy
+bên dưới. Điều khoản sử dụng Digital FnB không hạn chế các quyền mà những giấy
 phép này trao cho người dùng.
 
 1. qrcode-generator 1.4.4 — tạo mã QR — Giấy phép MIT

@@ -1,6 +1,6 @@
 {
-  "appId": "vn.namlinh.digitalshop",
-  "appName": "Digital Shop",
+  "appId": "vn.namlinh.digitalfnb",
+  "appName": "Digital FnB",
   "webDir": "www",
   "server": {
     "androidScheme": "http",

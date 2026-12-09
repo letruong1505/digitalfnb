@@ -1,5 +1,5 @@
-// Ký bản cập nhật Digital Shop cho quy trình tự động (GitHub Actions).
-// Dùng: kyupdate -exe dist/TapHoaX.exe -version 3.1.4 -url https://.../DigitalShop-3.1.4.exe -notes "..." -out latest-shop.json
+// Ký bản cập nhật Digital FnB cho quy trình tự động (GitHub Actions).
+// Dùng: kyupdate -exe dist/DigitalFnB.exe -version 3.1.4 -url https://.../DigitalFnB-3.1.4.exe -notes "..." -out latest-fnb.json
 // Khóa ký lấy từ biến môi trường UPDATE_SIGN_KEY (nội dung file khoa-ky-capnhat.key), không bao giờ ghi ra log.
 package main
 
@@ -21,7 +21,7 @@ func main() {
 	ver := flag.String("version", "", "phiên bản")
 	url := flag.String("url", "", "địa chỉ tải exe (https)")
 	notes := flag.String("notes", "", "ghi chú")
-	out := flag.String("out", "latest-shop.json", "file kết quả")
+	out := flag.String("out", "latest-fnb.json", "file kết quả")
 	wantPub := flag.String("pub", "", "khóa công khai mà bản chạy hiện hành tin (nếu có, kiểm tra khớp)")
 	flag.Parse()
 	key := strings.TrimSpace(os.Getenv("UPDATE_SIGN_KEY"))

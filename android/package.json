@@ -1,8 +1,8 @@
 {
-  "name": "digitalshop-android",
+  "name": "digitalfnb-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Vỏ ứng dụng Android của Digital Shop (Capacitor). Giao diện lấy từ thư mục web của kho mã.",
+  "description": "Vỏ ứng dụng Android của Digital FnB (Capacitor). Giao diện lấy từ thư mục web của kho mã.",
   "dependencies": {
     "@capacitor/android": "6.2.1",
     "@capacitor/cli": "6.2.1",

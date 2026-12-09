@@ -1,9 +1,9 @@
 ĐIỀU KHOẢN SỬ DỤNG PHẦN MỀM DIGITAL SHOP
-Phiên bản điều khoản 1.1 — áp dụng cho Digital Shop 3.x
+Phiên bản điều khoản 1.1 — áp dụng cho Digital FnB 3.x
 
 1. CÁC BÊN VÀ PHẠM VI ÁP DỤNG
 
-Đây là thỏa thuận giữa Nhà cung cấp và Bên sử dụng về việc cài đặt và sử dụng phần mềm quản lý bán hàng Digital Shop.
+Đây là thỏa thuận giữa Nhà cung cấp và Bên sử dụng về việc cài đặt và sử dụng phần mềm quản lý bán hàng Digital FnB.
 
 - Nhà cung cấp: Công ty TNHH Giải pháp & Ứng dụng công nghệ Nam Linh, mã số thuế 2902274556, địa chỉ: Xóm Liên Minh, xã Hùng Châu, tỉnh Nghệ An, số điện thoại: 0968.646.853.
 - Bên sử dụng: cá nhân, hộ kinh doanh hoặc doanh nghiệp mua bản quyền Phần mềm, có tên trên hóa đơn hoặc hợp đồng mua bán.
@@ -16,7 +16,7 @@ Phiên bản điều khoản 1.1 — áp dụng cho Digital Shop 3.x
 
 2. ĐỊNH NGHĨA
 
-- Phần mềm: chương trình Digital Shop (file TapHoaX.exe), các bản cập nhật và tài liệu hướng dẫn đi kèm.
+- Phần mềm: chương trình Digital FnB (file TapHoaX.exe), các bản cập nhật và tài liệu hướng dẫn đi kèm.
 - Bản quyền: quyền sử dụng Phần mềm mà Nhà cung cấp cấp cho Bên sử dụng theo Điều khoản này.
 - Cửa hàng: một địa điểm kinh doanh của Bên sử dụng.
 - Máy chủ: máy tính tại Cửa hàng chạy file TapHoaX.exe và lưu Dữ liệu cửa hàng.
@@ -159,11 +159,11 @@ Tổng trách nhiệm bồi thường của Nhà cung cấp không vượt quá 
 
 11.6. Một điều khoản bị vô hiệu không làm ảnh hưởng tới các điều khoản còn lại.
 
-11.7. Phiên bản Điều khoản: 1.1, áp dụng cho Digital Shop 3.x. Bên sử dụng cũng chấp nhận Điều khoản khi tích ô đồng ý trong bộ cài đặt.
+11.7. Phiên bản Điều khoản: 1.1, áp dụng cho Digital FnB 3.x. Bên sử dụng cũng chấp nhận Điều khoản khi tích ô đồng ý trong bộ cài đặt.
 
 PHỤ LỤC: GÓI BẢN QUYỀN VÀ LIÊN HỆ
 
-- Bản quyền Digital Shop: 01 Cửa hàng, 01 Máy chủ, không giới hạn điện thoại và nhân viên, gồm cập nhật và hỗ trợ trong thời hạn Bản quyền. Giá: 1 năm 1.500.000 VNĐ; 2 năm 2.700.000 VNĐ; vĩnh viễn 4.500.000 VNĐ (mua một lần). Không chịu thuế GTGT.
+- Bản quyền Digital FnB: 01 Cửa hàng, 01 Máy chủ, không giới hạn điện thoại và nhân viên, gồm cập nhật và hỗ trợ trong thời hạn Bản quyền. Giá: 1 năm 1.500.000 VNĐ; 2 năm 2.700.000 VNĐ; vĩnh viễn 4.500.000 VNĐ (mua một lần). Không chịu thuế GTGT.
 - Cài đặt (tùy chọn): cài Phần mềm, nhập dữ liệu từ phần mềm cũ, kết nối máy in và máy quét, hướng dẫn. Thực hiện online hoặc tại Cửa hàng tùy vị trí; phí báo trước khi thực hiện. Không chịu thuế GTGT (dịch vụ phần mềm).
 - Gia hạn Bản quyền: gia hạn trước khi hết hạn được cộng dồn vào thời hạn còn lại, theo giá các gói 1 năm hoặc 2 năm nêu trên. Không chịu thuế GTGT.
 - Thiết bị (nếu mua kèm): máy quét mã vạch, máy in nhiệt, máy tính. Phí: theo báo giá. Thuế GTGT theo thuế suất của thiết bị.

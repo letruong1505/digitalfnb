@@ -1,5 +1,5 @@
 #pragma code_page(65001)
-1 ICON "taphoax.ico"
+1 ICON "digitalfnb.ico"
 1 VERSIONINFO
 FILEVERSION 3,1,28,0
 PRODUCTVERSION 3,1,28,0
@@ -14,12 +14,12 @@ BEGIN
     BLOCK "042A04B0"
     BEGIN
       VALUE "CompanyName", "Nam Linh Group"
-      VALUE "FileDescription", "Digital Shop - Phần mềm bán hàng và quản lý kho"
+      VALUE "FileDescription", "Digital FnB - Phần mềm nhà hàng, quán nhậu"
       VALUE "FileVersion", "3.1.28"
-      VALUE "InternalName", "TapHoaX"
+      VALUE "InternalName", "DigitalFnB"
       VALUE "LegalCopyright", "© 2026 Nam Linh Group"
-      VALUE "OriginalFilename", "TapHoaX.exe"
-      VALUE "ProductName", "Digital Shop"
+      VALUE "OriginalFilename", "DigitalFnB.exe"
+      VALUE "ProductName", "Digital FnB"
       VALUE "ProductVersion", "3.1.28"
     END
   END

@@ -1,6 +1,6 @@
-name: Phát hành Digital Shop
+name: Phát hành Digital FnB
 
-# Chạy tay: GitHub → Actions → "Phát hành Digital Shop" → Run workflow.
+# Chạy tay: GitHub → Actions → "Phát hành Digital FnB" → Run workflow.
 # Build, ký và đưa bản cập nhật lên Cloudflare R2. Phiên bản lấy từ AppVersion trong main.go.
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
 
 env:
   R2_BUCKET: nam-linh-updates
-  R2_DIR: digitalshop
+  R2_DIR: digitalfnb
   PUBLIC_BASE: https://pub-ccfe83f2b7834443814836e1985185b3.r2.dev
   UPDATE_PUB: 0eE4Fe+t2pDrJ52nY5A97y78AUMEGJtijFi8pSEBC3Y=
 
@@ -47,8 +47,8 @@ jobs:
         run: |
           VER=${{ steps.v.outputs.ver }}
           mkdir -p rel
-          cp dist/TapHoaX.exe "rel/DigitalShop-$VER.exe"
-          cp dist/TapHoaX-CaiDat-$VER.exe "rel/DigitalShop-CaiDat-$VER.exe"
+          cp dist/DigitalFnB.exe "rel/DigitalFnB-$VER.exe"
+          cp dist/DigitalFnB-CaiDat-$VER.exe "rel/DigitalFnB-CaiDat-$VER.exe"
           ls -la rel
       - name: Ký bản cập nhật
         env:
@@ -56,8 +56,8 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           VER=${{ steps.v.outputs.ver }}
-          go run ./tools/kyupdate -exe "rel/DigitalShop-$VER.exe" -version "$VER" \
-            -url "$PUBLIC_BASE/$R2_DIR/DigitalShop-$VER.exe" -notes "$NOTES" -pub "$UPDATE_PUB" -out rel/latest-shop.json
+          go run ./tools/kyupdate -exe "rel/DigitalFnB-$VER.exe" -version "$VER" \
+            -url "$PUBLIC_BASE/$R2_DIR/DigitalFnB-$VER.exe" -notes "$NOTES" -pub "$UPDATE_PUB" -out rel/latest-fnb.json
       - name: Đưa lên Cloudflare R2 (exe trước, file latest sau cùng)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -65,12 +65,12 @@ jobs:
         run: |
           VER=${{ steps.v.outputs.ver }}
           put() { npx --yes wrangler@4 r2 object put "$R2_BUCKET/$R2_DIR/$1" --file "rel/$1" --content-type "$2" --remote; }
-          put "DigitalShop-$VER.exe" application/octet-stream
-          put "DigitalShop-CaiDat-$VER.exe" application/octet-stream
-          curl -fsSI "$PUBLIC_BASE/$R2_DIR/DigitalShop-$VER.exe" | head -1
-          put latest-shop.json application/json
+          put "DigitalFnB-$VER.exe" application/octet-stream
+          put "DigitalFnB-CaiDat-$VER.exe" application/octet-stream
+          curl -fsSI "$PUBLIC_BASE/$R2_DIR/DigitalFnB-$VER.exe" | head -1
+          put latest-fnb.json application/json
       - name: Kiểm tra công khai
         run: |
           sleep 5
-          curl -fsS "$PUBLIC_BASE/$R2_DIR/latest-shop.json" | tee /dev/stderr | grep -q "\"version\": \"${{ steps.v.outputs.ver }}\""
+          curl -fsS "$PUBLIC_BASE/$R2_DIR/latest-fnb.json" | tee /dev/stderr | grep -q "\"version\": \"${{ steps.v.outputs.ver }}\""
           echo "Đã phát hành ${{ steps.v.outputs.ver }}"

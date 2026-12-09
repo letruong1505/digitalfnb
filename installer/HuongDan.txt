@@ -1,4 +1,4 @@
-DIGITAL SHOP 2.3 — PHẦN MỀM BÁN HÀNG & QUẢN LÝ KHO CHO CỬA HÀNG TẠP HÓA
+DIGITAL FNB — PHẦN MỀM BÁN HÀNG CHO NHÀ HÀNG, QUÁN NHẬU
 Phát triển bởi Nam Linh Group
 =====================================================================
 
@@ -8,17 +8,17 @@ Phát triển bởi Nam Linh Group
      và tách đơn Zalo bằng AI (đều không bắt buộc).
 
 2. CÀI ĐẶT
-   - Chạy file TapHoaX-CaiDat-3.1.28.exe, bấm "Yes" khi Windows hỏi quyền quản trị.
+   - Chạy file DigitalFnB-CaiDat-1.0.0.exe, bấm "Yes" khi Windows hỏi quyền quản trị.
    - Nếu Windows báo "Windows protected your PC": bấm "More info" → "Run anyway".
    - Đọc Điều khoản sử dụng, tích "Tôi đã đọc và đồng ý" rồi bấm Tiếp.
    - Chọn: biểu tượng trên màn hình, tự mở khi bật máy (nên chọn cho máy tính tiền).
-   - Phần mềm cài vào Program Files\Nam Linh Group\TapHoaX.
-   - Dữ liệu bán hàng lưu riêng tại C:\ProgramData\Nam Linh Group\TapHoaX\DuLieu,
+   - Phần mềm cài vào Program Files\Nam Linh Group\DigitalFnB.
+   - Dữ liệu bán hàng lưu riêng tại C:\ProgramData\Nam Linh Group\DigitalFnB\DuLieu,
      nên gỡ ra cài lại hay cập nhật bản mới đều không mất dữ liệu.
    - Cập nhật bản mới: chạy bộ cài mới đè lên, không cần gỡ bản cũ.
-   - Gỡ cài đặt: Settings → Apps → Digital Shop → Uninstall (hoặc menu Start →
+   - Gỡ cài đặt: Settings → Apps → Digital FnB → Uninstall (hoặc menu Start →
      Nam Linh Group → Gỡ cài đặt). Bộ gỡ sẽ hỏi có giữ dữ liệu không.
-   - Đang dùng bản không cài đặt (chạy thẳng TapHoaX.exe)? Vào Cài đặt → Sao lưu →
+   - Đang dùng bản không cài đặt (chạy thẳng DigitalFnB.exe)? Vào Cài đặt → Sao lưu →
      "Tải file sao lưu về", cài bản mới, rồi "Khôi phục từ file".
 
 3. LẦN ĐẦU SỬ DỤNG
@@ -42,7 +42,7 @@ Phát triển bởi Nam Linh Group
    - Hóa đơn khởi tạo từ máy tính tiền (mua ở siêu thị...) chưa lấy được từ cổng vì cổng bắt
      gõ thêm captcha riêng; tải file XML của hóa đơn đó rồi "Thêm file XML / ZIP".
    - Cổng thuế không có kết nối chính thức cho phần mềm; nếu cổng đổi cách hoạt động, tính năng
-     lấy từ cổng có thể tạm lỗi. Gửi file TapHoaX.log cho Nam Linh Group để được sửa.
+     lấy từ cổng có thể tạm lỗi. Gửi file DigitalFnB.log cho Nam Linh Group để được sửa.
 
 4. CHUYỂN KHOẢN: MÃ QR VÀ TỰ BÁO TIỀN VỀ
    - Chọn "Chuyển khoản" khi thanh toán: hiện mã VietQR có sẵn số tiền.
@@ -72,7 +72,7 @@ Phát triển bởi Nam Linh Group
 
 8. ĐIỆN THOẠI / MÁY KHÁC TRONG TIỆM
    - Bắt cùng wifi, mở địa chỉ trong Cài đặt → "Dùng trên điện thoại" (hoặc quét mã QR).
-   - Bộ cài đã mở tường lửa cho mạng nội bộ. Máy tính chính phải luôn bật Digital Shop.
+   - Bộ cài đã mở tường lửa cho mạng nội bộ. Máy tính chính phải luôn bật Digital FnB.
 
 9. PHÍM TẮT Ở MÀN HÌNH BÁN HÀNG
    F2 tìm hàng · F4 hóa đơn chờ mới · F8 chọn khách · F9 thanh toán · Enter thêm hàng.
@@ -81,15 +81,15 @@ Phát triển bởi Nam Linh Group
 10. SAO LƯU
    - Tự sao lưu mỗi ngày (giữ 40 bản) trong thư mục dữ liệu.
    - Tự chép ra USB: Cài đặt → Sao lưu → chọn ổ USB (hoặc thư mục Google Drive/OneDrive).
-     Mỗi khi USB đang cắm, bản mới được chép vào thư mục TapHoaX_SaoLuu trên USB.
-   - Máy hỏng: cài Digital Shop trên máy khác → Cài đặt → "Khôi phục từ file (USB…)".
+     Mỗi khi USB đang cắm, bản mới được chép vào thư mục DigitalFnB_SaoLuu trên USB.
+   - Máy hỏng: cài Digital FnB trên máy khác → Cài đặt → "Khôi phục từ file (USB…)".
 
 11. TẮT PHẦN MỀM
-   - Digital Shop chạy nền, không có cửa sổ đen. Biểu tượng nằm ở khay cạnh đồng hồ
+   - Digital FnB chạy nền, không có cửa sổ đen. Biểu tượng nằm ở khay cạnh đồng hồ
      (bấm mũi tên ^ nếu bị ẩn). Đóng cửa sổ bán hàng thì phần mềm vẫn chạy cho điện thoại
      và màn hình khách; bấm biểu tượng hoặc biểu tượng ngoài màn hình để mở lại.
-   - Tắt hẳn: chuột phải biểu tượng → "Tắt Digital Shop", hoặc Cài đặt → Tắt phần mềm.
-   - Nhật ký chạy (gửi cho hỗ trợ khi có lỗi): TapHoaX.log trong thư mục dữ liệu.
+   - Tắt hẳn: chuột phải biểu tượng → "Tắt Digital FnB", hoặc Cài đặt → Tắt phần mềm.
+   - Nhật ký chạy (gửi cho hỗ trợ khi có lỗi): DigitalFnB.log trong thư mục dữ liệu.
 
 12. ĐIỀU KHOẢN VÀ GIẤY PHÉP
    - DieuKhoanSuDung.txt và GiayPhepBenThuBa.txt trong thư mục cài đặt,
@@ -151,7 +151,7 @@ Phát triển bởi Nam Linh Group
    - Để trống ô "Máy in phiếu" thì phần mềm in như trước (hộp thoại in của trình duyệt). Phiếu A4 (kiểm kho) luôn dùng hộp thoại in.
 
 20. ỨNG DỤNG ANDROID
-   - In hóa đơn từ điện thoại: ứng dụng gửi lệnh về máy tính chạy Digital Shop để máy tính in (cần máy tính đang bật,
+   - In hóa đơn từ điện thoại: ứng dụng gửi lệnh về máy tính chạy Digital FnB để máy tính in (cần máy tính đang bật,
      máy in đã cài, có Microsoft Edge hoặc Chrome). Tắt ở Cài đặt → In hóa đơn nếu không muốn máy tính tự in.
    - Cập nhật ứng dụng: Cài đặt → "Cập nhật ứng dụng Android" → kiểm tra, tải file APK và cài đè lên (dữ liệu giữ nguyên).
      Ứng dụng điện thoại và phần mềm máy tính cập nhật riêng với nhau.
@@ -165,7 +165,7 @@ Phát triển bởi Nam Linh Group
      → "Cho xem từ xa", và nên đặt mã PIN dài.
    - Cách 2, Cloudflare Tunnel: chạy lệnh  cloudflared tunnel --url http://localhost:8686  để có địa chỉ https tạm thời.
      Chỉ dùng khi hiểu rủi ro: ai biết địa chỉ cũng thấy được màn hình đăng nhập, nên đặt mã PIN dài và đừng chia sẻ địa chỉ.
-   - Máy tính chính phải bật Digital Shop thì mới xem từ xa được.
+   - Máy tính chính phải bật Digital FnB thì mới xem từ xa được.
 
 BẢN QUYỀN VÀ CẬP NHẬT (từ bản 3.1)
    - Dùng thử đầy đủ 15 ngày. Cài đặt → Bản quyền: bấm "Mua bản quyền", chọn gói, chuyển khoản theo QR;

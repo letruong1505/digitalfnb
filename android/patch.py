@@ -3,7 +3,7 @@
 import re, sys, pathlib, os
 
 ver, code = sys.argv[1], sys.argv[2]
-JAVA_UPDATER = r'''package vn.namlinh.digitalshop;
+JAVA_UPDATER = r'''package vn.namlinh.digitalfnb;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -35,7 +35,7 @@ public class DsUpdater {
     @JavascriptInterface
     public boolean available() { return true; }
 
-    /** Tải và cài. Lần đầu Android hỏi cho phép "cài ứng dụng không rõ nguồn" cho Digital Shop. */
+    /** Tải và cài. Lần đầu Android hỏi cho phép "cài ứng dụng không rõ nguồn" cho Digital FnB. */
     @JavascriptInterface
     public void install(final String url) {
         if (busy) return;
@@ -46,7 +46,7 @@ public class DsUpdater {
                 dir.mkdirs();
                 File[] old = dir.listFiles();
                 if (old != null) for (File f : old) f.delete();
-                File out = new File(dir, "DigitalShop-update.apk");
+                File out = new File(dir, "DigitalFnB-update.apk");
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
                 int code = c.getResponseCode();
@@ -76,7 +76,7 @@ public class DsUpdater {
     private void launch() {
         try {
             if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-                state("permission", "Cần cho phép Digital Shop cài ứng dụng");
+                state("permission", "Cần cho phép Digital FnB cài ứng dụng");
                 Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName()));
                 s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 act.startActivity(s);
@@ -94,7 +94,7 @@ public class DsUpdater {
 '''
 root = pathlib.Path("android")
 
-# 1. Manifest: http trong mạng nội bộ (máy chủ Digital Shop chạy http), hướng màn hình theo máy
+# 1. Manifest: http trong mạng nội bộ (máy chủ Digital FnB chạy http), hướng màn hình theo máy
 mf = root / "app/src/main/AndroidManifest.xml"
 s = mf.read_text(encoding="utf-8")
 if "usesCleartextTraffic" not in s:
@@ -143,8 +143,8 @@ g.write_text(t, encoding="utf-8")
 # 4. Tên hiển thị
 sx = root / "app/src/main/res/values/strings.xml"
 x = sx.read_text(encoding="utf-8")
-x = re.sub(r"(<string name=\"app_name\">)[^<]*(</string>)", r"\1Digital Shop\2", x)
-x = re.sub(r"(<string name=\"title_activity_main\">)[^<]*(</string>)", r"\1Digital Shop\2", x)
+x = re.sub(r"(<string name=\"app_name\">)[^<]*(</string>)", r"\1Digital FnB\2", x)
+x = re.sub(r"(<string name=\"title_activity_main\">)[^<]*(</string>)", r"\1Digital FnB\2", x)
 sx.write_text(x, encoding="utf-8")
 # 5. Biểu tượng ứng dụng: dùng cùng hình với bản Windows (installer/icon.png), đã dựng sẵn trong android/icons/res
 import shutil

@@ -292,7 +292,7 @@ ACT.dispMenu = () => {
 ON_CHANGE.dispOn = el => { S.dispOn = el.checked; store.set("dispOn", S.dispOn); if (S.dispOn) postDisplay(true); };
 ACT.dispOpen = () => {
   if (!S.dispOn) { S.dispOn = true; store.set("dispOn", true); const c = $("#dispOn"); if (c) c.checked = true; }
-  const w = window.open(displayURL(), "taphoax_khach", "popup,width=1024,height=640");
+  const w = window.open(displayURL(), "fnb_khach", "popup,width=1024,height=640");
   if (!w) copyText(displayURL(), "Trình duyệt chặn cửa sổ mới. Đã sao chép địa chỉ, dán vào cửa sổ trình duyệt khác");
   postDisplay(true);
 };
