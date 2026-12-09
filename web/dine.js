@@ -2,8 +2,8 @@
 "use strict";
 S.dine = { areas: [], tables: [], bills: [], loaded: false };
 S.dArea = store.get("dArea", ""); S.dBill = ""; S.dQ = ""; S.dGroup = ""; S.dTab = "menu"; S.dSig = "";
-const dBillOf = id => S.dine.bills.find(b => b.id === id);
-const dTableBill = tid => S.dine.bills.find(b => b.tableId === tid);
+const dBillOf = id => String(id).startsWith("off:") ? offView(String(id).slice(4)) : S.dine.bills.find(b => b.id === id);
+const dTableBill = tid => { if (S.offline && S.offT[tid] && offHas(S.offT[tid])) return offView(tid); return S.dine.bills.find(b => b.tableId === tid); };
 const dTotal = b => Math.round((b.lines || []).reduce((a, l) => a + l.qty * l.price, 0));
 const dUnsent = b => (b.lines || []).reduce((a, l) => a + Math.max(0, r3(l.qty - l.sent)), 0);
 const dMins = t => Math.max(0, Math.floor((Date.now() - t) / 60000));
@@ -11,8 +11,12 @@ const dAgo = t => { const m = dMins(t); return m < 60 ? m + "p" : Math.floor(m /
 const stName = id => ((S.settings.stations || []).find(x => x.id === id) || {}).name || "";
 
 async function dineLoad(force) {
-  if (S.offline) return;
+  if (S.offline) {
+    if (APP && !S.dine.loaded) { await offTLoad(); try { const c = await kvGet("dine:" + srvBase()); if (c && c.d) { S.dine = Object.assign(c.d, { loaded: true }); return true; } } catch (e) {} }
+    return false;
+  }
   const v = await api("GET", "/api/dine");
+  if (APP) { try { kvSet("dine:" + srvBase(), { d: v, at: Date.now() }); } catch (e) {} }
   const sig = JSON.stringify(v);
   if (!force && sig === S.dSig) return false;
   S.dSig = sig; S.dine = Object.assign(v, { loaded: true });
@@ -25,7 +29,7 @@ async function dineRefresh(force) {
 setInterval(() => { if ((S.view === "dine" || S.view === "kds" || S.view === "resv") && S.me && !document.hidden && !sheetOpen()) dineRefresh(); }, 3000);
 
 VIEWS.dine = function (soft) {
-  if (S.offline) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ. Sơ đồ bàn cần kết nối để các máy cùng thấy một đơn. Kết nối lại rồi thử.</div></div>`; return; }
+  if (S.offline && !APP) { $("#main").innerHTML = `<div class="page"><div class="card">Đang mất kết nối với máy chủ. Kết nối lại rồi thử.</div></div>`; return; }
   if (!S.dine.loaded) { $("#main").innerHTML = `<div class="page"><div class="muted">Đang tải…</div></div>`; dineRefresh(true); return; }
   if (S.dBill) return dOrder(soft); dMap();
   if (!soft) dineRefresh(true);
@@ -36,7 +40,7 @@ function dMap() {
   const D = S.dine, areas = D.areas;
   if (S.dArea && !areas.some(a => a.id === S.dArea)) S.dArea = "";
   const tbl = D.tables.filter(t => !S.dArea || t.areaId === S.dArea);
-  const take = D.bills.filter(b => !b.tableId);
+  const take = D.bills.filter(b => !b.tableId).concat(S.offline ? Object.values(S.offT).filter(o => !o.tableId && offHas(o)).map(o => offView(o.key)) : []);
   const busy = D.tables.filter(t => dTableBill(t.id)).length;
   const now = Date.now();
   const rvOf = tid => (D.resvs || []).filter(r => r.tableId === tid && r.time > now - 3600000 && r.time < now + 3 * 3600000).sort((a, b) => a.time - b.time)[0];
@@ -56,8 +60,10 @@ function dMap() {
 }
 ACT.dArea = b => { S.dArea = b.dataset.id; store.set("dArea", S.dArea); dMap(); };
 async function dOpen(tableId) {
-  const b = await run(() => api("POST", "/api/bills/open", { tableId }));
-  if (!b) return;
+  if (S.offline && APP) return offOpen(tableId);
+  let b;
+  try { b = await api("POST", "/api/bills/open", { tableId }); }
+  catch (e) { if (APP && e.net) { setOffline(true); return offOpen(tableId); } toast(e.message, true); return; }
   await dineLoad(true); S.dBill = b.id; S.dTab = "menu"; S.dQ = ""; render();
 }
 ACT.dOpenTable = b => {
@@ -83,7 +89,7 @@ function dOrder(soft) {
   const items = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
   const un = b.lines.filter(l => l.qty - l.sent > 1e-9).length, tot = dTotal(b);
   const lines = b.lines.map(l => `<div class="dl ${l.sent >= l.qty ? "sent" : ""}"><div class="grow" data-act="dLine" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.note ? `<div class="ps">→ ${esc(l.note)}</div>` : ""}
-      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}${l.station ? ", đang làm" : ""}</span>`) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
+      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.queued ? ` · <span style="color:var(--amber)">đã lưu, chờ có mạng để gửi bếp/bar</span>` : l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}${l.station ? ", đang làm" : ""}</span>`) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
       <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
       <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
@@ -106,7 +112,13 @@ ACT.dGroup = b => { S.dGroup = b.dataset.g; dOrder(); };
 ACT.dTabSet = b => { S.dTab = b.dataset.t; dOrder(); };
 
 async function dEdit(ops, extra) {
-  const b = await run(() => api("POST", `/api/bills/${S.dBill}/edit`, Object.assign({ ops: ops || [] }, extra || {})));
+  if (String(S.dBill).startsWith("off:")) { try { offEdit(ops, extra); if (S.view === "dine") VIEWS.dine(true); return true; } catch (e) { toast(e.message, true); return false; } }
+  let b;
+  try { b = await api("POST", `/api/bills/${S.dBill}/edit`, Object.assign({ ops: ops || [] }, extra || {})); }
+  catch (e) {
+    if (APP && e.net) { const cur = dBillOf(S.dBill); setOffline(true); await offOpen(cur ? cur.tableId : ""); return dEdit(ops, extra); }
+    toast(e.message, true); return null;
+  }
   if (b) { await dineLoad(true); if (S.view === "dine") VIEWS.dine(true); }
   return b;
 }
@@ -167,6 +179,7 @@ ACT.dLineDel = el => {
   closeSheet(); if (l.sent > 0) return dReasonSheet(l, 0); dEdit([{ op: "qty", line: l.id, qty: 0 }]);
 };
 ACT.dSend = async () => {
+  if (String(S.dBill).startsWith("off:")) return offSend();
   const b = await run(() => api("POST", `/api/bills/${S.dBill}/send`, {}), "Đã gửi xuống bếp/bar");
   if (b) { await dineLoad(true); VIEWS.dine(true); }
 };
@@ -192,12 +205,12 @@ ACT.dPre = () => {
 ACT.dMore = () => {
   const b = dBillOf(S.dBill);
   openSheet(`<div class="sheet-h"><h2>${esc(b.tableName)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><div class="stack">
-    ${b.tableId ? `<button class="btn" data-act="dMove">Chuyển / gộp sang bàn khác</button>` : ""}
+    ${b.tableId && !b._off ? `<button class="btn" data-act="dMove">Chuyển / gộp sang bàn khác</button>` : ""}
     <button class="btn" data-act="dNote">Ghi chú đơn${b.note ? ": " + esc(b.note) : ""}</button>
     <button class="btn" data-act="dCust">Khách hàng${b.custId && S.customers.get(b.custId) ? ": " + esc(S.customers.get(b.custId).name) : ""}</button>
-    ${(S.settings.stations || []).filter(t => b.lines.some(l => l.station === t.id && l.sent)).map(t => `<button class="btn" data-act="dReprint" data-st="${esc(t.id)}">${icon("print")} In lại phiếu ${esc(t.name)}</button>`).join("")}
+    ${b._off ? "" : (S.settings.stations || []).filter(t => b.lines.some(l => l.station === t.id && l.sent)).map(t => `<button class="btn" data-act="dReprint" data-st="${esc(t.id)}">${icon("print")} In lại phiếu ${esc(t.name)}</button>`).join("")}
     <details><summary class="btn">Lịch sử đơn</summary><div class="ps" style="padding:8px">${(b.log || []).slice().reverse().map(x => `${new Date(x.time).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${esc(x.staff)}: ${esc(x.text)}`).join("<br>")}</div></details>
-    <button class="btn danger" data-act="dCancel">Hủy đơn</button></div>`);
+    ${b._off ? `<div class="ps">Đang ngoại tuyến: chuyển bàn, in lại phiếu, hủy đơn cần có mạng.</div>` : `<button class="btn danger" data-act="dCancel">Hủy đơn</button>`}</div>`);
 };
 ACT.dReprint = async el => { closeSheet(); await run(() => api("POST", `/api/bills/${S.dBill}/reprint`, { station: el.dataset.st }), "Đang in lại phiếu"); };
 ACT.dNote = () => {
@@ -271,10 +284,12 @@ ACT.dPayGo = async () => {
   const lines = b.lines.filter(l => (P.sel[l.id] || 0) > 0).map(l => ({ line: l.id, qty: P.sel[l.id] }));
   if (!lines.length) return toast("Chưa chọn món nào", true);
   const cust = P.cust === "_" ? "" : P.cust;
+  if (b._off && !c.all) return toast("Đang ngoại tuyến: tách bill cần có mạng. Hãy thu cả bàn hoặc đợi có mạng", true);
   if (P.method === "debt" && !cust) return toast("Chọn khách hàng để ghi nợ", true);
   const need = P.method === "mix" ? c.total - parseMoney(P.bank) : c.total;
   if (P.method === "mix" && (parseMoney(P.bank) <= 0 || parseMoney(P.bank) > c.total)) return toast("Nhập phần chuyển khoản nhỏ hơn tổng", true);
   const body = { cid: P.cid, lines: c.all ? [] : lines, disc: c.disc, method: P.method, given: P.method === "cash" || P.method === "mix" ? (parseMoney(P.given) || need) : 0, bankPart: P.method === "mix" ? parseMoney(P.bank) : 0, custId: cust };
+  if (b._off) return offPay(b, body);
   const r = await run(() => api("POST", `/api/bills/${b.id}/pay`, body));
   if (!r) return;
   closeSheet(); S.lastSale = r.invoice; await dineLoad(true);
@@ -418,4 +433,92 @@ ACT.rvSeatAt = b => rvSeatGo(b.dataset.id, b.dataset.t);
 async function rvSeatGo(id, tid) {
   const o = await run(() => api("POST", `/api/resv/${id}/seat`, { tableId: tid }), "Đã mở bàn cho khách");
   if (o) { closeSheet(); await dineLoad(true); S.dBill = o.id; S.dTab = "menu"; go("dine"); }
+}
+
+/* ---------- gọi món & thanh toán ngoại tuyến (app Android) ----------
+   Món gọi lúc mất mạng được lưu trên máy theo từng bàn; "Gửi bếp/bar" hoặc "Thanh toán" đưa vào hàng chờ,
+   khi có mạng máy chủ áp dụng đúng một lần (mã đồng bộ chống trùng), in phiếu bếp/bar và ghi hóa đơn. */
+S.offT = {}; let offTKey = "";
+async function offTLoad() { const k = "offt:" + srvBase(); if (offTKey === k) return; offTKey = k; try { S.offT = (await kvGet(k)) || {}; } catch (e) { S.offT = {}; } }
+const offTSave = () => { try { kvSet("offt:" + srvBase(), S.offT); } catch (e) {} };
+if (APP) offTLoad();
+const offHas = ov => !!(ov && ((ov.add || []).length || (ov.queued || []).length));
+function offView(key) {
+  const ov = S.offT[key]; if (!ov) return null;
+  const base = ov.tableId ? S.dine.bills.find(b => b.tableId === ov.tableId) : null;
+  const lines = (base ? base.lines : []).concat((ov.queued || []).map(l => ({ ...l, sent: l.qty, ready: 0, queued: true })), (ov.add || []).map(l => ({ ...l, sent: 0, ready: 0 })));
+  return { id: "off:" + key, _off: true, code: "Chờ đẩy", tableId: ov.tableId, tableName: ov.tableName, areaName: ov.areaName, guests: ov.guests != null ? ov.guests : base ? base.guests : 0, opened: ov.at, note: ov.note != null ? ov.note : base ? base.note || "" : "", custId: ov.custId != null ? ov.custId : base ? base.custId || "" : "", lines, unprinted: [], log: [], status: "open" };
+}
+async function offOpen(tableId) {
+  await offTLoad();
+  const key = tableId || "T" + Date.now().toString(36);
+  if (!S.offT[key]) {
+    const tb = tableId ? S.dine.tables.find(t => t.id === tableId) : null, ar = tb ? S.dine.areas.find(a => a.id === tb.areaId) : null;
+    S.offT[key] = { key, tableId: tableId || "", tableName: tb ? tb.name : "Mang về", areaName: ar ? ar.name : "", add: [], queued: [], at: Date.now() };
+    offTSave();
+  }
+  S.dBill = "off:" + key; S.dTab = "menu"; S.dQ = ""; render();
+}
+function offEdit(ops, extra) {
+  const key = String(S.dBill).slice(4), ov = S.offT[key]; if (!ov) throw new Error("Không tìm thấy đơn trên máy");
+  for (const op of ops || []) {
+    if (op.op === "add") {
+      const p = S.products.get(op.pid); if (!p) throw new Error("Món không còn trong thực đơn");
+      const price = (p.weighed || canEditPrice()) && op.price > 0 ? op.price : p.price, note = String(op.note || "").trim();
+      const ex = ov.add.find(l => l.pid === p.id && l.note === note && l.price === price);
+      if (ex) ex.qty = r3(ex.qty + op.qty);
+      else ov.add.push({ id: "d" + uid(), pid: p.id, name: p.name, unit: p.unit, qty: r3(op.qty), price, note, station: p.station || "", staff: S.me ? S.me.name : "", time: Date.now() });
+      continue;
+    }
+    const view = offView(key), l = view.lines.find(x => x.id === op.line); if (!l) continue;
+    const dr = ov.add.find(x => x.id === op.line);
+    if (op.op === "qty") {
+      const nq = r3(op.qty);
+      if (dr) { dr.qty = nq; if (nq <= 0) ov.add = ov.add.filter(x => x !== dr); }
+      else if (nq > l.qty) ov.add.push({ id: "d" + uid(), pid: l.pid, name: l.name, unit: l.unit, qty: r3(nq - l.qty), price: l.price, note: l.note || "", station: l.station || "", staff: S.me ? S.me.name : "", time: Date.now() });
+      else if (nq < l.qty) throw new Error("Món đã lưu hoặc đã gửi. Cần có mạng để giảm hoặc hủy món");
+    } else if (op.op === "note" || op.op === "price") {
+      if (!dr) throw new Error("Món đã lưu hoặc đã gửi. Cần có mạng để sửa");
+      if (op.op === "note") dr.note = String(op.note || "").trim(); else dr.price = Math.round(op.price);
+    }
+  }
+  if (extra) { if (extra.guests != null) ov.guests = extra.guests; if (extra.note != null) ov.note = extra.note; if (extra.custId != null) ov.custId = extra.custId; }
+  offTSave();
+}
+async function offQueue(ov, o) {
+  const lines = ov.add.map(l => ({ pid: l.pid, qty: l.qty, price: l.price, note: l.note }));
+  const cid = "o" + uid(), time = Date.now();
+  const total = ov.add.reduce((a, l) => a + l.qty * l.price, 0);
+  const dine = { cid, tableId: ov.tableId, guests: ov.guests || 0, note: ov.note || "", custId: ov.custId || "", lines, send: !!o.send, pay: o.pay || null };
+  await obPut({ cid, kind: "dine", srv: srvBase(), at: time, dine, inv: { code: (o.pay ? "Thu " : "Gọi ") + ov.tableName, time, total: o.total || total, lines: ov.add.map(l => ({ name: l.name, qty: l.qty })) }, local: null });
+  offBar();
+}
+async function offSend() {
+  const key = String(S.dBill).slice(4), ov = S.offT[key];
+  if (!ov || !ov.add.length) return toast("Không có món mới cần gửi", true);
+  await offQueue(ov, { send: true });
+  ov.queued = (ov.queued || []).concat(ov.add); ov.add = []; offTSave();
+  toast("Đã lưu. Món sẽ gửi xuống bếp/bar ngay khi có mạng");
+  VIEWS.dine(true);
+}
+async function offPay(b, body) {
+  const key = b.id.slice(4), ov = S.offT[key]; if (!ov) return;
+  const tot = dPayCalc().total;
+  await offQueue(ov, { send: false, pay: body, total: tot });
+  delete S.offT[key]; offTSave();
+  if (ov.tableId) S.dine.bills = S.dine.bills.filter(x => x.tableId !== ov.tableId);
+  closeSheet(); S.dBill = ""; toast("Đã lưu thanh toán " + money(tot) + ". Hóa đơn sẽ được ghi và in khi có mạng"); render();
+}
+/* Có mạng trở lại: các đơn gọi dở trên máy cũng được đưa vào hàng chờ rồi đẩy lên */
+async function offDineCommit() {
+  await offTLoad();
+  let n = 0;
+  for (const key of Object.keys(S.offT)) {
+    const ov = S.offT[key];
+    if (ov.add && ov.add.length) { await offQueue(ov, { send: false }); n++; }
+    delete S.offT[key];
+  }
+  offTSave();
+  if (String(S.dBill).startsWith("off:")) { S.dBill = ""; try { render(); } catch (e) {} }
+  return n;
 }

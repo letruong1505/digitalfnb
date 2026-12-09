@@ -187,3 +187,24 @@ func TestKitchenReadyAndResv(t *testing.T) {
 	if got.Status != "seated" || got.BillID != nb.ID { t.Fatalf("%+v", got) }
 	if err := db.CloseResv(r.ID, "noshow"); err == nil { t.Fatal("đã seated") }
 }
+
+func TestDineSyncIdempotent(t *testing.T) {
+	db, _ := OpenDB(t.TempDir())
+	u := &User{ID: "w", Name: "Lan", Role: "owner"}
+	beer, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Bia", Unit: "lon", Price: 20000, Station: "bar"}}, u)
+	ar, _ := db.SaveArea(Area{Name: "T1"})
+	tb, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B1"})
+	in := DineSync{CID: "off-1", TableID: tb.ID, Guests: 2, Lines: []BillOp{{PID: beer.ID, Qty: 3}}, Send: true}
+	b, _, jobs, err := db.DineSync(in, u)
+	if err != nil || len(b.Lines) != 1 || b.Lines[0].Qty != 3 || len(jobs) != 1 { t.Fatal(err, b, jobs) }
+	b2, _, jobs2, err := db.DineSync(in, u) // gửi lại do mất phản hồi
+	if err != nil || b2.ID != b.ID || b2.Lines[0].Qty != 3 || len(jobs2) != 0 { t.Fatalf("trùng: %v %+v %v", err, b2.Lines, jobs2) }
+	pay := DineSync{CID: "off-2", TableID: tb.ID, Pay: &BillPay{Method: "cash", Given: 100000}}
+	b3, inv, _, err := db.DineSync(pay, u)
+	if err != nil || inv == nil || inv.Total != 60000 || b3.Status != "closed" { t.Fatal(err, inv, b3) }
+	_, inv2, _, err := db.DineSync(pay, u) // gửi lại lần nữa
+	if err != nil || inv2 == nil || inv2.ID != inv.ID { t.Fatal("thanh toán trùng", err) }
+	n := 0
+	db.Read(func(s *State) { for _, i := range s.Invoices { if !i.Void { n++ } } })
+	if n != 1 { t.Fatalf("có %d hóa đơn", n) }
+}

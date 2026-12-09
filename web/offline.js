@@ -140,9 +140,11 @@ async function syncOutbox() {
   syncing = true;
   let did = 0;
   try {
+    if (typeof offDineCommit === "function") await offDineCommit();
     for (const it of (await obAll()).filter(x => !x.srv || x.srv === srvBase())) { // chỉ đẩy hóa đơn của đúng máy chủ đang kết nối
       try {
-        await api("POST", "/api/invoices", it.body);
+        if (it.kind === "dine") await api("POST", "/api/bills/sync", it.dine);
+        else await api("POST", "/api/invoices", it.body);
         await obDel(it.cid); did++;
       } catch (e) {
         if (e.net) { setOffline(true); break; }

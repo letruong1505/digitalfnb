@@ -76,6 +76,7 @@ type Bill struct {
 	Status    string     `json:"status"` // open | closed | void | merged
 	Closed    int64      `json:"closed,omitempty"`
 	InvIDs    []string   `json:"invIds,omitempty"`
+	Syncs     []string   `json:"syncs,omitempty"`     // mã các lần đồng bộ từ app ngoại tuyến đã áp dụng (chống nhập trùng khi gửi lại)
 	Unprinted []string   `json:"unprinted,omitempty"` // trạm chưa nhận được phiếu (in lỗi) → bấm in lại
 	MergedTo  string     `json:"mergedTo,omitempty"`
 	Log       []BillLog  `json:"log,omitempty"`
@@ -86,6 +87,7 @@ func (b *Bill) clone() *Bill {
 	c.Lines = append([]BillLine(nil), b.Lines...)
 	c.InvIDs = append([]string(nil), b.InvIDs...)
 	c.Unprinted = append([]string(nil), b.Unprinted...)
+	c.Syncs = append([]string(nil), b.Syncs...)
 	c.Log = append([]BillLog(nil), b.Log...)
 	return &c
 }
@@ -247,6 +249,7 @@ type BillEdit struct {
 	Guests *int     `json:"guests"`
 	Note   *string  `json:"note"`
 	CustID *string  `json:"custId"`
+	Sync   string   `json:"sync"` // mã đồng bộ ngoại tuyến: áp dụng đúng một lần
 }
 
 func cancelJob(b *Bill, l *BillLine, q float64) ticketJob {
@@ -263,6 +266,15 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 			return uerr("Đơn này đã đóng hoặc không còn")
 		}
 		b := old.clone()
+		if in.Sync != "" {
+			for _, x := range b.Syncs {
+				if x == in.Sync {
+					out = old
+					return nil
+				}
+			}
+			b.Syncs = append(b.Syncs, in.Sync)
+		}
 		for _, op := range in.Ops {
 			switch op.Op {
 			case "add":
@@ -1109,6 +1121,20 @@ func (s *Server) dineRoutes(m *http.ServeMux) {
 		s.printJobs(jobs)
 		writeJSON(w, b)
 	}))
+	m.HandleFunc("POST /api/bills/sync", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var in DineSync
+		if err := readJSON(r, &in); err != nil {
+			failErr(w, err)
+			return
+		}
+		b, inv, jobs, err := s.db.DineSync(in, u)
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		s.printJobs(jobs)
+		writeJSON(w, map[string]any{"bill": b, "invoice": inv})
+	}))
 	m.HandleFunc("POST /api/bills/{id}/ready", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var in struct {
 			Lines []string `json:"lines"`
@@ -1196,4 +1222,82 @@ func (s *Server) dineRoutes(m *http.ServeMux) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Write(raw)
 	}))
+}
+
+// DineSync: áp dụng một đợt gọi món / thanh toán làm ngoại tuyến trên điện thoại. Gửi lại nhiều lần vẫn chỉ áp dụng một lần.
+type DineSync struct {
+	CID     string   `json:"cid"`
+	TableID string   `json:"tableId"`
+	Guests  int      `json:"guests"`
+	Note    string   `json:"note"`
+	CustID  string   `json:"custId"`
+	Lines   []BillOp `json:"lines"` // chỉ thao tác add
+	Send    bool     `json:"send"`
+	Pay     *BillPay `json:"pay"`
+}
+
+func (db *DB) DineSync(in DineSync, u *User) (*Bill, *Invoice, []ticketJob, error) {
+	if in.CID == "" {
+		return nil, nil, nil, uerr("Thiếu mã đồng bộ")
+	}
+	var bill *Bill
+	db.Read2(func(s *State) error {
+		for _, b := range s.Bills {
+			for _, x := range b.Syncs {
+				if x == in.CID {
+					bill = b
+				}
+			}
+		}
+		return nil
+	})
+	var jobs []ticketJob
+	if bill == nil {
+		b, err := db.BillOpen(in.TableID, in.Guests, u)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		bill = b
+	}
+	ed := BillEdit{Sync: in.CID}
+	for _, l := range in.Lines {
+		l.Op = "add"
+		ed.Ops = append(ed.Ops, l)
+	}
+	if in.Guests > 0 {
+		g := in.Guests
+		ed.Guests = &g
+	}
+	if in.Note != "" {
+		n := in.Note
+		ed.Note = &n
+	}
+	if in.CustID != "" {
+		c := in.CustID
+		ed.CustID = &c
+	}
+	var err error
+	if bill.Status == "open" {
+		b, js, e := db.BillEdit(bill.ID, ed, u)
+		if e != nil {
+			return nil, nil, nil, e
+		}
+		bill, jobs = b, append(jobs, js...)
+		if in.Send {
+			if b2, js2, e := db.BillSend(bill.ID, u); e == nil {
+				bill, jobs = b2, append(jobs, js2...)
+			}
+		}
+	}
+	var inv *Invoice
+	if in.Pay != nil {
+		p := *in.Pay
+		p.CID = in.CID + "-pay"
+		p.Lines = nil
+		inv, bill, err = db.BillPay(bill.ID, p, u)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	return bill, inv, jobs, nil
 }
