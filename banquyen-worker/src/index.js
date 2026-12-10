@@ -5,7 +5,7 @@ import { BUY_PAGE, ADMIN_PAGE } from "./pages.js";
 
 const PRODUCTS = { shop: "Digital Shop", fnb: "Digital FnB" };
 // Ưu đãi khi mua gói vĩnh viễn: khách chọn 1 trong 2: giảm tiền (discount) hoặc tặng máy in nhiệt (mã "pos" giữ nguyên để khỏi lệch dữ liệu cũ, giữ nguyên giá).
-const PERK = { fnb: { plan: "life", discount: 500000 } };
+const PERK = { shop: { plan: "life", discount: 500000 }, fnb: { plan: "life", discount: 500000 } };
 const perkOf = (product, plan) => (PERK[product] && PERK[product].plan === plan ? PERK[product] : null);
 // Giá gốc sau khi áp ưu đãi đã chọn (chưa tính mã đối tác). Không gửi perk thì mặc định chọn giảm tiền.
 function perkBase(product, plan, perk, list) {
