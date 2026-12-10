@@ -976,7 +976,7 @@ ACT.licBuy = async () => {
       <div class="row full"><label class="ps">Chọn thời hạn</label><div id="buyPlans" style="display:grid;gap:6px">${keys.map(k => `<label class="check" style="justify-content:space-between"><span><input type="radio" name="bplan" value="${esc(k)}" ${k === def ? "checked" : ""}> ${esc(plans[k])}</span><b>${money(prices[k])}</b></label>`).join("")}</div></div>
       <div id="bperk" class="row full" hidden><label class="ps">Ưu đãi khi mua vĩnh viễn (chọn 1)</label><div style="display:grid;gap:6px">
         <label class="check"><span><input type="radio" name="bperk" value="discount" checked> <span id="bperkDisc"></span></span></label>
-        <label class="check"><span><input type="radio" name="bperk" value="pos"> Tặng 1 máy bán hàng POS (giữ nguyên giá, Nam Linh Group sẽ liên hệ giao máy)</span></label></div></div>
+        <label class="check"><span><input type="radio" name="bperk" value="pos"> Tặng 1 máy in nhiệt (giữ nguyên giá, Nam Linh Group sẽ liên hệ giao máy)</span></label></div></div>
       <div class="row"><input id="bshop" class="in grow" placeholder="Tên cửa hàng" value="${esc(info.shop || "")}" required><input id="bphone" class="in" style="width:150px" placeholder="Số điện thoại" inputmode="tel" value="${esc(info.phone || "")}" required></div>
       <div class="row"><input id="bemail" class="in grow" placeholder="Email nhận hóa đơn (không bắt buộc)"><input id="bmst" class="in" style="width:170px" placeholder="Mã số thuế (nếu có)"></div>
       <div class="row"><input id="bpart" class="in grow" placeholder="Mã đối tác (nếu có)" autocomplete="off"><button type="button" class="btn" id="bpartOk">Áp dụng</button></div>
@@ -1061,7 +1061,7 @@ async function buyDone(o) {
   if (o.claimed) ok = true;
   b.innerHTML = `<div style="text-align:center;padding:14px 0"><div style="font-size:42px">✓</div><h3 style="margin:6px 0">${ok ? "Đã kích hoạt bản quyền" : "Thanh toán thành công"}</h3>
     <p class="ps" style="margin:0">${esc(o.product || "")} · ${esc(o.plan || "")}${o.exp ? " · dùng đến hết ngày " + esc(o.exp.split("-").reverse().join("/")) : " · vĩnh viễn"}</p>
-    ${o.perk === "pos" ? '<p class="ps">Quà tặng: 1 máy bán hàng POS. Nam Linh Group sẽ liên hệ qua số điện thoại bạn đã nhập để giao máy.</p>' : ""}
+    ${o.perk === "pos" ? '<p class="ps">Quà tặng: 1 máy in nhiệt. Nam Linh Group sẽ liên hệ qua số điện thoại bạn đã nhập để giao máy.</p>' : ""}
     ${ok ? "" : '<p class="ps">Chưa kích hoạt tự động được. Đóng hộp này rồi bấm "Nhận mã đã mua".</p>'}</div>
     <div class="row"><span class="grow"></span><button class="btn pri" data-act="close">Xong</button></div>`;
 }
