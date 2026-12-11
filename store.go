@@ -282,6 +282,7 @@ type Settings struct {
 	QROn           bool       `json:"qrOn"`     // cho khách tự gọi món bằng mã QR tại bàn
 	WifiName       string     `json:"wifiName"` // in trên mã QR bàn để khách kết nối wifi
 	WifiPass       string     `json:"wifiPass"`
+	QRNoPromo      bool       `json:"qrNoPromo,omitempty"` // tắt dòng giới thiệu Nam Linh trên trang gọi món của khách
 }
 
 type State struct {

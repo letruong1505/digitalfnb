@@ -17,7 +17,7 @@ input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-rad
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
 .bar button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:700 17px inherit}.bar button:disabled{opacity:.4}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:var(--mut)}.tag.w{background:#fdf0d5;color:var(--warn)}.tag.g{background:#dff3e6;color:var(--ok)}.tag.r{background:#fbe0dc;color:var(--bad)}
-.paybtn{display:block;width:100%;padding:13px;margin:0 0 14px;border:2px solid var(--pri);border-radius:12px;background:#fff;color:var(--pri);font:700 16px inherit}.mdl{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}.mdl>div{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%}.mdl h3{margin:0 0 6px;font-size:19px}.mdl p{margin:0 0 16px;color:#444;font-size:15px}.mdl .ac{display:flex;gap:10px}.mdl .ac button{flex:1;padding:13px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 16px inherit}.mdl .ac .y{background:var(--pri);color:#fff;border-color:var(--pri)}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.camp{background:linear-gradient(135deg,#c0392b,#e67e22);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.camp b{font-size:17px;display:block}.camp small{display:block;opacity:.95;margin-top:2px}.camp ul{margin:6px 0 0;padding-left:18px}.old{text-decoration:line-through;color:var(--mut);margin-right:6px}.sale{color:var(--bad);font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
+.promo{text-align:center;color:#8a8a8a;font-size:12px;line-height:1.5;margin:22px 0 90px}.promo a{color:#8a8a8a}.promo.ok{margin:0 0 12px}.paybtn{display:block;width:100%;padding:13px;margin:0 0 14px;border:2px solid var(--pri);border-radius:12px;background:#fff;color:var(--pri);font:700 16px inherit}.mdl{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}.mdl>div{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%}.mdl h3{margin:0 0 6px;font-size:19px}.mdl p{margin:0 0 16px;color:#444;font-size:15px}.mdl .ac{display:flex;gap:10px}.mdl .ac button{flex:1;padding:13px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 16px inherit}.mdl .ac .y{background:var(--pri);color:#fff;border-color:var(--pri)}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.camp{background:linear-gradient(135deg,#c0392b,#e67e22);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.camp b{font-size:17px;display:block}.camp small{display:block;opacity:.95;margin-top:2px}.camp ul{margin:6px 0 0;padding-left:18px}.old{text-decoration:line-through;color:var(--mut);margin-right:6px}.sale{color:var(--bad);font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
 .q{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;gap:8px}.tot{font-weight:700}
 </style></head><body>
@@ -50,7 +50,7 @@ function draw() {
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.n : null, fv = focus ? document.activeElement.value : null;
   let h = "";
   for (const c of D.camps || []) h += `<div class="camp"><b>🎉 ${esc(c.name)}</b><small>Từ ${dmy(c.from)} đến ${dmy(c.to)}</small><ul>${(c.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
-  if (msg) h += `<div class="msg ${msg.k}">${esc(msg.t)}</div>`;
+  if (msg) h += `<div class="msg ${msg.k}">${esc(msg.t)}${msg.promo && D.promo ? `<div style="margin-top:8px;font-size:13px;opacity:.85">Quán bạn cũng muốn gọi món bằng QR như thế này? Liên hệ Nam Linh: Zalo / ĐT <a href="tel:0968646853" style="color:inherit">0968.646.853</a></div>` : ""}</div>`;
   for (const r of D.recent || []) h += `<div class="msg err">Nhân viên chưa nhận yêu cầu gọi ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}${r.reason ? ": " + esc(r.reason) : ""}. Vui lòng gọi nhân viên.</div>`;
   for (const r of D.pending || []) h += `<div class="msg warn"><b>Đã nhận đơn – chờ nhân viên xác nhận:</b> ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}</div>`;
   if (D.bill.length) {
@@ -75,6 +75,7 @@ function draw() {
       <div class="st"><button data-d="-1" data-id="${p.id}" ${c ? "" : "disabled"}>−</button><span>${c || ""}</span><button class="p" data-d="1" data-id="${p.id}" ${out || c >= max ? 'data-full="1" style="opacity:.35"' : ""}>+</button></div></div>
       ${c ? `<input type="text" data-n="${p.id}" placeholder="Ghi chú món này (ít cay, không hành…)" value="${esc(notes[p.id] || "")}" maxlength="80" style="margin-bottom:8px">` : ""}</div>`;
   }
+  if (D.promo) h += `<div class="promo">Phần mềm gọi món QR của Nam Linh<br>Zalo / ĐT: <a href="tel:0968646853">0968.646.853</a></div>`;
   m.innerHTML = h;
   const pb = $("#payBtn"); if (pb) pb.onclick = askPay;
   const qi = $("#q"); qi.oninput = () => { q = qi.value; draw(); const e = $("#q"); e.focus(); e.setSelectionRange(q.length, q.length); };
@@ -108,7 +109,7 @@ $("#go").onclick = async () => {
     const r = await fetch("/api/qr/" + tok + "/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) msg = { k: "err", t: j.error || "Không gửi được, vui lòng thử lại" };
-    else { cart = {}; notes = {}; msg = { k: "ok", t: "Đã gửi cho nhân viên. Món sẽ xuống bếp sau khi nhân viên xác nhận." }; window.scrollTo(0, 0); }
+    else { cart = {}; notes = {}; msg = { k: "ok", t: "Đã gửi cho nhân viên. Món sẽ xuống bếp sau khi nhân viên xác nhận.", promo: true }; window.scrollTo(0, 0); }
   } catch (e) { msg = { k: "err", t: "Mất kết nối với quán, vui lòng thử lại" }; }
   busy = false; await load();
 };

@@ -432,6 +432,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			Bill    []bl    `json:"bill"`
 			Pending []*QReq `json:"pending"`
 			Recent  []*QReq `json:"recent"`
+			Promo   bool    `json:"promo"`
 			Pay     string  `json:"pay,omitempty"` // yêu cầu tính tiền của bàn: pending | ack
 		}{Menu: []item{}, Camps: []camp{}, Bill: []bl{}, Pending: []*QReq{}, Recent: []*QReq{}}
 		ok := false
@@ -441,7 +442,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 				return
 			}
 			ok = true
-			out.Shop, out.Table, out.On = st.Settings.ShopName, tb.Name, st.Settings.QROn
+			out.Shop, out.Table, out.On, out.Promo = st.Settings.ShopName, tb.Name, st.Settings.QROn, !st.Settings.QRNoPromo
 			if !out.On {
 				return
 			}
@@ -582,11 +583,12 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			On       bool     `json:"on"`
 			WifiName string   `json:"wifiName"`
 			WifiPass string   `json:"wifiPass"`
+			NoPromo  bool     `json:"noPromo"`
 			Bases    []string `json:"bases"`
 			Tables   []row    `json:"tables"`
 		}{Bases: lanAddrs(s.port), Tables: []row{}}
 		s.db.Read(func(st *State) {
-			out.On, out.WifiName, out.WifiPass = st.Settings.QROn, st.Settings.WifiName, st.Settings.WifiPass
+			out.On, out.WifiName, out.WifiPass, out.NoPromo = st.Settings.QROn, st.Settings.WifiName, st.Settings.WifiPass, st.Settings.QRNoPromo
 			for _, t := range st.Tables {
 				a := ""
 				if x := st.Areas[t.AreaID]; x != nil {
@@ -609,6 +611,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			On       bool   `json:"on"`
 			WifiName string `json:"wifiName"`
 			WifiPass string `json:"wifiPass"`
+			NoPromo  *bool  `json:"noPromo"`
 		}
 		if err := readJSON(r, &in); err != nil {
 			failErr(w, err)
@@ -617,6 +620,13 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 		if err := s.db.QRSetup(in.On, in.WifiName, in.WifiPass); err != nil {
 			failErr(w, err)
 			return
+		}
+		if in.NoPromo != nil {
+			s.db.Do(func(st *State, t *Tx) error {
+				st.Settings.QRNoPromo = *in.NoPromo
+				t.put("settings", "", st.Settings)
+				return nil
+			})
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	}))

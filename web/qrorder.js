@@ -105,10 +105,12 @@ async function qrCfgHtml() {
     ${L.on ? `<div class="grid2"><div class="field"><label>Tên wifi (in lên mã QR bàn)</label><input id="qr-wn" class="in" value="${esc(L.wifiName || "")}" placeholder="vd Quan Nhau Hai"></div><div class="field"><label>Mật khẩu wifi</label><input id="qr-wp" class="in" value="${esc(L.wifiPass || "")}" placeholder="để trống nếu wifi không đặt mật khẩu"></div></div>
     <div class="row"><span class="grow"></span><button class="btn" data-act="qrWifiSave">Lưu wifi</button></div>
     ${L.bases.length ? `<div class="field"><label>Địa chỉ máy tính trong wifi (QR sẽ trỏ tới đây)</label><select id="qr-base" class="in">${L.bases.map(b => `<option ${b === S.qrBase ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></div>` : `<div class="ps" style="color:var(--red)">Máy tính chưa kết nối wifi/LAN nên chưa tạo được mã QR.</div>`}
+    <label class="check"><input type="checkbox" data-act="qrPromo" ${L.noPromo ? "" : "checked"}> Hiện dòng giới thiệu phần mềm Nam Linh (số Zalo/ĐT) ở cuối trang gọi món của khách</label>
     <div class="row">${qrSpkBtn()}<span class="grow"></span><button class="btn pri" data-act="qrPrint" ${L.bases.length ? "" : "disabled"}>In mã QR các bàn</button></div>
     <div class="ps">Bật "Loa báo" trên máy đặt ở quầy thu ngân (máy tính hoặc điện thoại). Trình duyệt cần được chạm vào màn hình một lần sau khi mở phần mềm thì loa mới kêu.</div>` : ""}</div>`;
 }
 ACT.qrToggle = async el => { if (await run(() => api("POST", "/api/qr/setup", { on: el.checked, wifiName: S.settings.wifiName || "", wifiPass: S.settings.wifiPass || "" }), el.checked ? "Đã bật gọi món bằng QR" : "Đã tắt")) { await refresh(true); VIEWS.dinecfg(); } else el.checked = !el.checked; };
+ACT.qrPromo = async el => { if (await run(() => api("POST", "/api/qr/setup", { on: true, wifiName: S.settings.wifiName || "", wifiPass: S.settings.wifiPass || "", noPromo: !el.checked }), el.checked ? "Đã bật dòng giới thiệu" : "Đã tắt dòng giới thiệu")) { await refresh(true); } else el.checked = !el.checked; };
 ACT.qrWifiSave = async () => { if (await run(() => api("POST", "/api/qr/setup", { on: true, wifiName: $("#qr-wn").value, wifiPass: $("#qr-wp").value }), "Đã lưu wifi")) { await refresh(true); VIEWS.dinecfg(); } };
 ON_CHANGE["qr-base"] = el => { S.qrBase = el.value; };
 ACT.qrPrint = () => {
