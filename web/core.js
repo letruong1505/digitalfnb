@@ -277,8 +277,11 @@ function stockText(p, q) {
   }
   return `${fq(s)} ${u}`;
 }
+/* món bán theo ngày: chỉ bán khi chủ quán đã bật cho đúng hôm nay */
+function dayOff(p) { if (!p.daily) return false; const d = new Date(), t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return p.dayOn !== t; }
 function prodStatus(p) {
   if (p.hidden) return { k: "mute", t: "Ngừng bán" };
+  if (dayOff(p)) return { k: "mute", t: "Chưa bán hôm nay" };
   const e = expInfo(p);
   if (e.expired > 0) return { k: "red", t: "Có hàng hết hạn" };
   if ((p.stock || 0) <= 0) return { k: "red", t: "Hết hàng" };

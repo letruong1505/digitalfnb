@@ -250,7 +250,7 @@ func (db *DB) QROrder(tok string, in qrIn) (*QReq, error) {
 		add := map[string]float64{}
 		for _, l := range in.Lines {
 			p := s.Products[l.PID]
-			if p == nil || p.Hidden || p.Ingredient || p.Weighed || p.Price <= 0 {
+			if p == nil || p.Hidden || p.offToday() || p.Ingredient || p.Weighed || p.Price <= 0 {
 				return uerr("Có món không còn trên thực đơn, hãy tải lại trang")
 			}
 			if l.Qty < 1 || l.Qty > 50 || l.Qty != float64(int(l.Qty)) {
@@ -407,7 +407,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 				out.Camps = append(out.Camps, camp{c.Name, c.From, c.To, qrCampText(st, c)})
 			}
 			for _, p := range st.Products {
-				if p.Hidden || p.Ingredient || p.Weighed || p.Price <= 0 {
+				if p.Hidden || p.offToday() || p.Ingredient || p.Weighed || p.Price <= 0 {
 					continue
 				}
 				sale, _ := qrSale(p, camps)

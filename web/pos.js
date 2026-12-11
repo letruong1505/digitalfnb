@@ -86,7 +86,7 @@ function renderTiles() {
   if (S.view !== "pos" || !$("#posGrid")) return;
   const n = [...S.orders.values()].filter(o => o.status === "new").length;
   const oc = $("#ordCount"); if (oc) oc.textContent = n || "";
-  const all = [...S.products.values()].filter(p => !p.hidden && !p.ingredient);
+  const all = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p));
   let red = 0, amber = 0, out = 0;
   for (const p of all) { const e = expInfo(p); if (e.level === "red") red++; else if (e.level === "amber") amber++; if (!p.isCombo && p.stock <= 0) out++; }
   $("#posWarn").innerHTML = (red || amber) ? `<div class="warnstrip">
@@ -425,7 +425,7 @@ document.addEventListener("keydown", e => {
     const hit = byBarcode(q);
     if (hit) { addLine(hit.p.id, hit.unit); S.posQ = ""; e.target.value = ""; renderTiles(); return; }
     if (/^\d{6,14}$/.test(q)) { e.target.value = ""; S.posQ = ""; renderTiles(); return unknownBarcode(q); }
-    const m = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && prodMatch(p, q)).sort((a, b) => (S.pop[b.id] || 0) - (S.pop[a.id] || 0));
+    const m = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p) && prodMatch(p, q)).sort((a, b) => (S.pop[b.id] || 0) - (S.pop[a.id] || 0));
     if (m.length) { addLine(m[0].id); S.posQ = ""; e.target.value = ""; renderTiles(); }
     else toast("Không tìm thấy “" + q + "”", true);
   }

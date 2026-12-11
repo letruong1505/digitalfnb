@@ -63,6 +63,8 @@ type Product struct {
 	Ingredient bool        `json:"ingredient,omitempty"` // nguyên liệu: không hiện trên thực đơn bán, chỉ tính tồn kho
 	NoTrack    bool        `json:"noTrack,omitempty"`    // món không theo dõi số lượng còn (luôn nấu được): khách quét QR không thấy "hết món"
 	Weighed    bool        `json:"weighed,omitempty"`    // món theo thời giá / theo cân: nhập giá và số lượng lúc gọi món
+	Daily      bool        `json:"daily,omitempty"`      // món bán theo ngày (thỉnh thoảng mới có): mặc định ẩn, chủ quán bật trong "Món hôm nay"
+	DayOn      string      `json:"dayOn,omitempty"`      // ngày (yyyy-mm-dd) món theo ngày đang được bán; sang ngày khác tự tắt
 	Img        int64       `json:"img,omitempty"`        // >0: có ảnh (thời điểm đổi ảnh, dùng để làm mới bộ nhớ đệm)
 	Created    int64       `json:"created"`
 	Updated    int64       `json:"updated"`

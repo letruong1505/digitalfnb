@@ -53,7 +53,7 @@ function dMap() {
   };
   $("#main").innerHTML = `<div class="page" style="max-width:none">
     <div class="row" style="margin-bottom:10px"><h1 style="margin:0" class="grow">Sơ đồ bàn <small class="muted" style="font-size:14px;font-weight:500">${busy}/${D.tables.length} bàn có khách</small></h1>
-      ${S.settings.qrOn ? qrSpkBtn() : ""}<button class="btn pri" data-act="dTake">+ Đơn mang về</button></div>
+      ${S.settings.qrOn ? qrSpkBtn() : ""}${can("stock") ? `<button class="btn" data-act="dDaily">Món hôm nay</button>` : ""}<button class="btn pri" data-act="dTake">+ Đơn mang về</button></div>
     <div class="chips" style="margin-bottom:12px"><button class="chip" aria-pressed="${!S.dArea}" data-act="dArea" data-id="">Tất cả</button>${areas.map(a => `<button class="chip" aria-pressed="${S.dArea === a.id}" data-act="dArea" data-id="${esc(a.id)}">${esc(a.name)}<span class="c">${D.tables.filter(t => t.areaId === a.id && dTableBill(t.id)).length}/${D.tables.filter(t => t.areaId === a.id).length}</span></button>`).join("")}</div>
     ${take.length ? `<div class="lbl" style="margin:6px 0">Mang về</div><div class="tbls">${take.map(b => `<button class="tbl busy" data-act="dOpenBill" data-id="${esc(b.id)}"><b>${esc(b.code)}</b><span class="num">${money(dTotal(b))}</span><span class="ps">${dAgo(b.opened)}${dUnsent(b) ? " · " + fq(dUnsent(b)) + " chưa gửi" : ""}</span></button>`).join("")}</div>` : ""}
     ${tbl.length ? `<div class="tbls">${tbl.map(tile).join("")}</div>` : `<div class="card" style="text-align:center">Chưa có bàn nào. ${can("manage") ? `<button class="btn pri" data-act="go" data-v="dinecfg">Thiết lập khu & bàn</button>` : "Nhờ quản lý thiết lập khu và bàn."}</div>`}</div>`;
@@ -85,17 +85,17 @@ function vnLower(s) { return String(s || "").toLowerCase().normalize("NFD").repl
 function dOrder(soft) {
   const b = dBillOf(S.dBill); if (!b) { S.dBill = ""; return dMap(); }
   const keepQ = soft && document.activeElement && document.activeElement.id === "dQ";
-  const groups = [...new Set([...S.products.values()].filter(p => !p.hidden && !p.ingredient).map(p => p.group || "Khác"))].sort();
-  const items = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
+  const groups = [...new Set([...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p)).map(p => p.group || "Khác"))].sort();
+  const items = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p) && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
   const un = b.lines.filter(l => l.qty - l.sent > 1e-9).length, tot = dTotal(b);
   const lines = b.lines.map(l => `<div class="dl ${l.sent >= l.qty ? "sent" : ""}"><div class="grow" data-act="dLine" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.note ? `<div class="ps">→ ${esc(l.note)}</div>` : ""}
       <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.queued ? ` · <span style="color:var(--amber)">đã lưu, chờ có mạng để gửi bếp/bar</span>` : l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}${l.station ? ", đang làm" : ""}</span>`) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
       <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
       <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
-    <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button><div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
+    <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button>${can("stock") && [...S.products.values()].some(p => p.daily && !p.hidden) ? `<button class="btn" data-act="dDaily">Món hôm nay</button>` : ""}<div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
       <div class="chips" style="margin:8px 0"><button class="chip" aria-pressed="${!S.dGroup}" data-act="dGroup" data-g="">Tất cả</button>${groups.map(g => `<button class="chip" aria-pressed="${S.dGroup === g}" data-act="dGroup" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-      <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
+      <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}${p.daily && !p.noTrack ? ` · còn ${fq(p.stock)}` : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
     <aside class="dbill"><div class="dhead"><div class="grow"><b style="font-size:18px">${esc(b.tableName)}</b> <span class="ps">${esc(b.areaName || "")} · ${esc(b.code)} · ${dAgo(b.opened)}</span></div>
       <button class="btn sm" data-act="dGuests">${b.guests || 0} khách</button><button class="btn sm" data-act="dMore">⋯</button></div>
       ${(b.unprinted || []).length ? `<div class="warnbar">Phiếu ${(b.unprinted || []).map(stName).join(", ")} chưa in được. <button class="btn sm" data-act="dReprintAll">In lại</button></div>` : ""}
@@ -122,6 +122,25 @@ async function dEdit(ops, extra) {
   if (b) { await dineLoad(true); if (S.view === "dine") VIEWS.dine(true); }
   return b;
 }
+function dDailySheet() {
+  const list = [...S.products.values()].filter(p => p.daily && !p.hidden).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const row = p => { const on = !dayOff(p);
+    return `<div class="card stack" style="margin:0" data-id="${esc(p.id)}"><div class="row"><b class="grow">${esc(p.name)}</b>${on ? `<span class="pill green">Đang bán · còn ${fq(p.stock)}</span>` : `<span class="pill mute">Chưa bán hôm nay</span>`}</div>
+      <div class="grid2"><div class="field"><label>Giá hôm nay (đ/${esc(p.unit || "")})</label><input class="in num dy-p" inputmode="numeric" value="${p.price ? fmt(p.price) : ""}"></div>
+      <div class="field"><label>Số lượng có hôm nay</label><input class="in num dy-q" inputmode="decimal" value="${on ? fq(p.stock) : ""}"></div></div>
+      <div class="row"><span class="grow"></span>${on ? `<button class="btn" data-act="dDailyOff" data-id="${esc(p.id)}">Ngừng bán</button>` : ""}<button class="btn pri" data-act="dDailyOn" data-id="${esc(p.id)}">${on ? "Cập nhật" : "Bán hôm nay"}</button></div></div>`; };
+  openSheet(`<div class="sheet-h"><h2>Món hôm nay</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+    <div class="stack"><div class="ps">Món bán theo ngày chỉ hiện trên màn hình gọi món và QR khi được bật ở đây. Nhập giá theo thời giá và số lượng có; hết số lượng là tự khóa, sang ngày mới tự tắt.</div>
+    ${list.map(row).join("") || `<div class="muted">Chưa có món nào đánh dấu "Món bán theo ngày". Vào Món / Kho, sửa món và tích ô đó.</div>`}</div>`, { wide: true });
+}
+ACT.dDaily = () => dDailySheet();
+async function dDailyDo(el, on) {
+  const card = el.closest(".card"), id = el.dataset.id;
+  const r = await run(() => api("POST", "/api/daily", { id, on, price: parseMoney(card.querySelector(".dy-p").value), qty: parseQty(card.querySelector(".dy-q").value) }), on ? "Đã bật món hôm nay" : "Đã ngừng bán");
+  if (r) { await refresh(true); dDailySheet(); if (S.view === "dine") VIEWS.dine(true); }
+}
+ACT.dDailyOn = el => dDailyDo(el, true);
+ACT.dDailyOff = el => dDailyDo(el, false);
 ACT.dAdd = el => {
   const p = S.products.get(el.dataset.id); if (!p) return;
   if (p.weighed) return dWeighSheet(p);

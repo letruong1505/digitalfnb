@@ -286,6 +286,17 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 				if op.Qty <= 0 {
 					return uerr("Số lượng phải lớn hơn 0")
 				}
+				if p.offToday() {
+					return uerr("Món \"%s\" hôm nay chưa bán", p.Name)
+				}
+				if p.Daily && !p.NoTrack {
+					if left := qrLeft(s, p, qrCommitted(s)); left < op.Qty-1e-9 {
+						if left <= 0 {
+							return uerr("Món \"%s\" hôm nay đã hết", p.Name)
+						}
+						return uerr("Món \"%s\" hôm nay chỉ còn %s", p.Name, fq(left))
+					}
+				}
 				price := p.Price
 				if p.Weighed || u.editPrice(&s.Settings) {
 					if op.Price > 0 {

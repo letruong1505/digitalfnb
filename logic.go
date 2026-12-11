@@ -867,6 +867,7 @@ func (db *DB) SaveProduct(req ProductReq, u *User) (*Product, error) {
 			in.Stock, in.Lots = 0, nil
 		} else {
 			in.Stock, in.Lots, in.Created, in.Img = old.Stock, old.Lots, old.Created, old.Img
+			in.DayOn = old.DayOn
 			if req.Lots != nil { // chỉnh hạn của lô (không đổi số lượng tổng)
 				byID := map[string]Lot{}
 				for _, l := range req.Lots {
@@ -891,6 +892,9 @@ func (db *DB) SaveProduct(req ProductReq, u *User) (*Product, error) {
 		}
 		if in.IsCombo {
 			in.Stock, in.Lots, in.Units = 0, nil, nil
+		}
+		if !in.Daily {
+			in.DayOn = ""
 		}
 		in.Updated = nowMs()
 		p := &in

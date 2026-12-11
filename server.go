@@ -1107,6 +1107,7 @@ func (s *Server) routes() {
 	s.resvRoutes(m)
 	s.qrRoutes(m)
 	s.presRoutes(m)
+	s.dailyRoutes(m)
 	s.apkRoutes(m)
 	m.HandleFunc("POST /api/pay/config", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var req struct {
