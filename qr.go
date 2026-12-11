@@ -366,6 +366,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			Group string  `json:"group"`
 			Left  float64 `json:"left"`
 			Sale  float64 `json:"sale,omitempty"`
+			Today bool    `json:"today,omitempty"` // món bán theo ngày: chỉ có hôm nay
 		}
 		type camp struct {
 			Name  string   `json:"name"`
@@ -411,7 +412,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 					continue
 				}
 				sale, _ := qrSale(p, camps)
-				out.Menu = append(out.Menu, item{p.ID, p.Name, p.Unit, p.Price, p.Group, qrLeft(st, p, need), sale})
+				out.Menu = append(out.Menu, item{p.ID, p.Name, p.Unit, p.Price, p.Group, qrLeft(st, p, need), sale, p.Daily})
 			}
 			sort.Slice(out.Menu, func(i, j int) bool {
 				a, b := out.Menu[i], out.Menu[j]

@@ -1,6 +1,6 @@
 {
   "name": "digitalfnb-android",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "private": true,
   "description": "Vỏ ứng dụng Android của Digital FnB (Capacitor). Giao diện lấy từ thư mục web của kho mã.",
   "dependencies": {

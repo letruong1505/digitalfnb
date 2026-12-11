@@ -130,7 +130,7 @@ function dDailySheet() {
       <div class="field"><label>Số lượng có hôm nay</label><input class="in num dy-q" inputmode="decimal" value="${on ? fq(p.stock) : ""}"></div></div>
       <div class="row"><span class="grow"></span>${on ? `<button class="btn" data-act="dDailyOff" data-id="${esc(p.id)}">Ngừng bán</button>` : ""}<button class="btn pri" data-act="dDailyOn" data-id="${esc(p.id)}">${on ? "Cập nhật" : "Bán hôm nay"}</button></div></div>`; };
   openSheet(`<div class="sheet-h"><h2>Món hôm nay</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
-    <div class="stack"><div class="ps">Món bán theo ngày chỉ hiện trên màn hình gọi món và QR khi được bật ở đây. Nhập giá theo thời giá và số lượng có; hết số lượng là tự khóa, sang ngày mới tự tắt.</div>
+    <div class="stack"><div class="ps">Món bán theo ngày chỉ hiện trên màn hình gọi món và QR khi được bật ở đây. Nhập giá theo thời giá và số lượng có; hết số lượng là tự khóa, món tự tắt lúc 3 giờ sáng hôm sau.</div>
     ${list.map(row).join("") || `<div class="muted">Hôm nay chưa có món nào. Thêm món mới ở bên dưới.</div>`}
     <div class="card stack" style="margin:0;border-style:dashed" id="dyNew"><b>+ Thêm món mới bán trong ngày</b>
       <div class="grid2"><div class="field"><label>Tên món</label><input class="in dn-n" placeholder="vd Dê tái chanh"></div>

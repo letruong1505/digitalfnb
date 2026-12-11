@@ -19,7 +19,7 @@ func TestDailyDish(t *testing.T) {
 	if _, err := db.SetDaily(DailyReq{ID: dish.ID, On: true, Price: 0, Qty: 3}, owner); err == nil { t.Fatal("thiếu giá") }
 	if _, err := db.SetDaily(DailyReq{ID: dish.ID, On: true, Price: 250000, Qty: 0}, owner); err == nil { t.Fatal("thiếu số lượng") }
 	p, err := db.SetDaily(DailyReq{ID: dish.ID, On: true, Price: 250000, Qty: 3}, owner)
-	if err != nil || p.Price != 250000 || p.Stock != 3 || p.DayOn != today() { t.Fatal(err, p) }
+	if err != nil || p.Price != 250000 || p.Stock != 3 || p.DayOn != bizDay() { t.Fatal(err, p) }
 	if err := add(2); err != nil { t.Fatal(err) }
 	if add(2) == nil { t.Fatal("vượt số lượng còn phải lỗi") }
 	if err := add(1); err != nil { t.Fatal(err) }

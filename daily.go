@@ -1,11 +1,19 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+	"time"
+)
+
+// Ngày kinh doanh của món bán theo ngày chốt lúc 3 giờ sáng hôm sau: quán mở qua nửa đêm vẫn bán tiếp món đã bật.
+const dayCutHour = 3
+
+func bizDay() string { return time.Now().Add(-dayCutHour * time.Hour).Format("2006-01-02") }
 
 // Món bán theo ngày: món thỉnh thoảng mới có. Mặc định ẩn; chủ quán bật cho đúng ngày hôm nay,
 // nhập giá theo thời giá và số lượng có. Sang ngày mới món tự tắt, hết số lượng thì khóa.
 
-func (p *Product) offToday() bool { return p.Daily && p.DayOn != today() }
+func (p *Product) offToday() bool { return p.Daily && p.DayOn != bizDay() }
 
 type DailyReq struct {
 	ID    string  `json:"id"`
@@ -32,7 +40,7 @@ func (db *DB) SetDaily(req DailyReq, u *User) (*Product, error) {
 				return uerr("Nhập số lượng có hôm nay")
 			}
 			p.Price = r0(req.Price)
-			p.DayOn = today()
+			p.DayOn = bizDay()
 			p.NoTrack = false
 			p.Weighed = false // giá đã do chủ quán đặt cho hôm nay, khách quét QR cũng gọi được
 			if q := r3(req.Qty); q != p.Stock {

@@ -278,7 +278,8 @@ function stockText(p, q) {
   return `${fq(s)} ${u}`;
 }
 /* món bán theo ngày: chỉ bán khi chủ quán đã bật cho đúng hôm nay */
-function dayOff(p) { if (!p.daily) return false; const d = new Date(), t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return p.dayOn !== t; }
+function bizDayKey() { const d = new Date(Date.now() - 3 * 3600 * 1000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); } // ngày kinh doanh chốt lúc 3h sáng
+function dayOff(p) { return !!p.daily && p.dayOn !== bizDayKey(); }
 function prodStatus(p) {
   if (p.hidden) return { k: "mute", t: "Ngừng bán" };
   if (dayOff(p)) return { k: "mute", t: "Chưa bán hôm nay" };
