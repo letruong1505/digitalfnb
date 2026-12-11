@@ -438,3 +438,8 @@ tr.hit td{background:var(--green-soft)}
 .dacts .btn span{display:flex;flex-direction:column;align-items:center}
 .dacts .btn small{font-size:12px;font-weight:500;opacity:.9}
 .dacts .btn svg{width:18px;height:18px}
+/* Món hôm nay: dòng gọn */
+.dyr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.dyr .dyn { flex: 1 1 140px; min-width: 120px; display: flex; flex-direction: column; }
+.dyr .dy-p { width: 104px; } .dyr .dy-q { width: 64px; }
+.dyl { border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); padding: 4px 0; }

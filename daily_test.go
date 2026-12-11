@@ -38,3 +38,18 @@ func TestDailyDish(t *testing.T) {
 	norm, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Bia", Unit: "lon", Price: 1000}}, owner)
 	if norm.offToday() { t.Fatal("món thường") }
 }
+
+func TestDailyHide(t *testing.T) {
+	db, err := OpenDB(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	o := &User{ID: "o", Name: "Chủ", Role: "owner"}
+	p, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Ba ba", Unit: "đĩa", Price: 1, Daily: true}}, o)
+	h := true
+	q, err := db.SetDaily(DailyReq{ID: p.ID, Hide: &h}, o)
+	if err != nil || !q.DayHide { t.Fatal(err, q) }
+	q.Name = "Ba ba hấp"
+	r, _ := db.SaveProduct(ProductReq{Product: *q}, o)
+	if !r.DayHide { t.Fatal("lưu lại món làm mất trạng thái ẩn") }
+	if _, err := db.SetDaily(DailyReq{ID: p.ID, On: true, Price: 400000, Qty: 2}, o); err != nil { t.Fatal(err) }
+	db.Read(func(s *State) { if s.Products[p.ID].DayHide || s.Products[p.ID].offToday() { t.Fatal("bật bán phải hiện lại") } })
+}

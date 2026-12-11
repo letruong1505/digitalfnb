@@ -20,6 +20,7 @@ type DailyReq struct {
 	On    bool    `json:"on"`
 	Price float64 `json:"price"`
 	Qty   float64 `json:"qty"`
+	Hide  *bool   `json:"hide,omitempty"` // ẩn / hiện lại món khỏi danh mục đặc sản
 }
 
 func (db *DB) SetDaily(req DailyReq, u *User) (*Product, error) {
@@ -30,6 +31,18 @@ func (db *DB) SetDaily(req DailyReq, u *User) (*Product, error) {
 			return uerr("Món này chưa đánh dấu là món bán theo ngày")
 		}
 		p := *old
+		if req.Hide != nil {
+			p.DayHide = *req.Hide
+			if p.DayHide {
+				p.DayOn = ""
+			}
+			p.Updated = nowMs()
+			s.Products[p.ID] = &p
+			t.put("product", p.ID, &p)
+			out = &p
+			return nil
+		}
+		p.DayHide = false
 		if !req.On {
 			p.DayOn = ""
 		} else {

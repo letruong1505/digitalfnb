@@ -22,7 +22,7 @@ var webFS embed.FS
 
 const (
 	AppName    = "Digital FnB"
-	AppVersion = "1.0.19"
+	AppVersion = "1.0.20"
 	// TermsVersion: tăng khi sửa web/legal/DieuKhoanSuDung.txt
 	TermsVersion = "1.1"
 )

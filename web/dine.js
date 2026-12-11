@@ -122,33 +122,73 @@ async function dEdit(ops, extra) {
   if (b) { await dineLoad(true); if (S.view === "dine") VIEWS.dine(true); }
   return b;
 }
+S.dy = { q: "", g: "", sel: {}, vals: {}, lib: false, add: false, hid: false };
+function dyRow(p) { const v = S.dy.vals[p.id] || {}; return { p: v.p ?? (p.price ? fmt(p.price) : ""), q: v.q ?? "" }; }
 function dDailySheet() {
-  const list = [...S.products.values()].filter(p => p.daily && !p.hidden).sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  const row = p => { const on = !dayOff(p);
-    return `<div class="card stack" style="margin:0" data-id="${esc(p.id)}"><div class="row"><b class="grow">${esc(p.name)}</b>${on ? `<span class="pill green">Đang bán · còn ${fq(p.stock)}</span>` : `<span class="pill mute">Chưa bán hôm nay</span>`}</div>
-      <div class="grid2"><div class="field"><label>Giá hôm nay (đ/${esc(p.unit || "")})</label><input class="in num dy-p" inputmode="numeric" value="${p.price ? fmt(p.price) : ""}"></div>
-      <div class="field"><label>Số lượng có hôm nay</label><input class="in num dy-q" inputmode="decimal" value="${on ? fq(p.stock) : ""}"></div></div>
-      <div class="row"><span class="grow"></span>${on ? `<button class="btn" data-act="dDailyOff" data-id="${esc(p.id)}">Ngừng bán</button>` : ""}<button class="btn pri" data-act="dDailyOn" data-id="${esc(p.id)}">${on ? "Cập nhật" : "Bán hôm nay"}</button></div></div>`; };
+  const all = [...S.products.values()].filter(p => p.daily && !p.hidden).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const on = all.filter(p => !dayOff(p)), rest = all.filter(p => dayOff(p) && !p.dayHide), hid = all.filter(p => dayOff(p) && p.dayHide);
+  const D = S.dy, nsel = Object.keys(D.sel).filter(id => D.sel[id]).length;
+  const onRow = p => `<div class="dyr" data-id="${esc(p.id)}"><div class="dyn"><b>${esc(p.name)}</b><span class="ps">còn ${fq(p.stock)} ${esc(p.unit || "")}</span></div>
+    <input class="in sm num dy-p" inputmode="numeric" value="${fmt(p.price)}" aria-label="Giá"><input class="in sm num dy-q" inputmode="decimal" value="${fq(p.stock)}" aria-label="Số lượng">
+    <button class="btn sm pri" data-act="dDailyOn" data-id="${esc(p.id)}">Lưu</button><button class="btn sm" data-act="dDailyOff" data-id="${esc(p.id)}">Ngừng</button></div>`;
   openSheet(`<div class="sheet-h"><h2>Món hôm nay</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
-    <div class="stack"><div class="ps">Món bán theo ngày chỉ hiện trên màn hình gọi món và QR khi được bật ở đây. Nhập giá theo thời giá và số lượng có; hết số lượng là tự khóa, món tự tắt lúc 3 giờ sáng hôm sau.</div>
-    ${list.map(row).join("") || `<div class="muted">Hôm nay chưa có món nào. Thêm món mới ở bên dưới.</div>`}
-    <div class="card stack" style="margin:0;border-style:dashed" id="dyNew"><b>+ Thêm món mới bán trong ngày</b>
+    <div class="stack"><div class="ps">Món chỉ hiện trên màn hình gọi món và QR khi được bật. Hết số lượng là tự khóa, món tự tắt lúc 3 giờ sáng hôm sau.</div>
+    <div class="lbl">Đang bán hôm nay (${on.length}) <span class="ps">· giá · số lượng</span></div>
+    ${on.map(onRow).join("") || `<div class="muted" style="padding:4px 0">Chưa bật món nào hôm nay.</div>`}
+    <button type="button" class="btn" data-act="dyTog" data-k="lib">${D.lib ? "▾" : "▸"} Thực đơn đặc sản (${rest.length} món)</button>
+    <div id="dyLib" ${D.lib ? "" : "hidden"}></div>
+    <button type="button" class="btn" data-act="dyTog" data-k="add">${D.add ? "▾" : "▸"} + Thêm món mới</button>
+    <div id="dyAdd" class="card stack" style="margin:0" ${D.add ? "" : "hidden"}>
       <div class="grid2"><div class="field"><label>Tên món</label><input class="in dn-n" placeholder="vd Dê tái chanh"></div>
       <div class="field"><label>Đơn vị</label><input class="in dn-u" value="đĩa" list="dlUnit"></div></div>
       <div class="grid2"><div class="field"><label>Nhóm món</label><input class="in dn-g" list="dlDyGroup" placeholder="vd Món đặc biệt"><datalist id="dlDyGroup">${[...new Set([...S.products.values()].map(p => p.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
       <div class="field"><label>Chế biến ở</label><select class="in dn-s"><option value="">Không in</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></div></div>
       <div class="grid2"><div class="field"><label>Giá hôm nay (đ)</label><input class="in num dn-p" inputmode="numeric"></div>
       <div class="field"><label>Số lượng có hôm nay</label><input class="in num dn-q" inputmode="decimal"></div></div>
-      <div class="row"><span class="grow"></span><button type="button" class="btn pri" data-act="dDailyAdd">Thêm và bán hôm nay</button></div></div></div>`, { wide: true });
+      <div class="row"><span class="grow"></span><button type="button" class="btn pri" data-act="dDailyAdd">Thêm và bán hôm nay</button></div></div>
+    ${hid.length ? `<button type="button" class="btn ghost sm" data-act="dyTog" data-k="hid">${D.hid ? "▾" : "▸"} Món đã ẩn (${hid.length})</button><div ${D.hid ? "" : "hidden"} class="stack" style="gap:4px">${hid.map(p => `<div class="row"><span class="grow">${esc(p.name)}</span><button class="btn sm" data-act="dyHide" data-id="${esc(p.id)}" data-h="0">Hiện lại</button></div>`).join("")}</div>` : ""}
+    </div>`, { wide: true });
+  dyLibDraw();
 }
+function dyLibDraw() {
+  const el = $("#dyLib"); if (!el) return;
+  const D = S.dy, q = vnLower(D.q);
+  const rest = [...S.products.values()].filter(p => p.daily && !p.hidden && dayOff(p) && !p.dayHide).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const groups = [...new Set(rest.map(p => p.group || "Khác"))].sort();
+  const list = rest.filter(p => (!D.g || (p.group || "Khác") === D.g) && (!q || vnLower(p.name).includes(q)));
+  const nsel = list.concat(rest.filter(p => !list.includes(p))).filter(p => D.sel[p.id]).length;
+  el.innerHTML = `<div class="stack" style="gap:6px"><div class="search">${icon("search")}<input class="in" data-in="dyq" type="search" autocomplete="off" placeholder="Tìm món đặc sản" value="${esc(D.q)}"></div>
+    ${groups.length > 1 ? `<div class="chips"><button class="chip" aria-pressed="${!D.g}" data-act="dyGroup" data-g="">Tất cả</button>${groups.map(g => `<button class="chip" aria-pressed="${D.g === g}" data-act="dyGroup" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>` : ""}
+    <div style="max-height:38vh;overflow:auto" class="stack">${list.map(p => { const sel = !!D.sel[p.id], v = dyRow(p);
+      return `<div class="dyl" data-id="${esc(p.id)}"><div class="row"><label class="check grow"><input type="checkbox" data-in="dysel" data-id="${esc(p.id)}" ${sel ? "checked" : ""}> <b>${esc(p.name)}</b> <span class="ps">giá lần trước ${p.price ? fmt(p.price) : "chưa có"}</span></label><button class="btn sm ghost" data-act="dyHide" data-id="${esc(p.id)}" data-h="1" title="Ẩn khỏi danh mục">Ẩn</button></div>
+      ${sel ? `<div class="grid2" style="margin:4px 0 6px 26px"><input class="in sm num" data-in="dyv" data-id="${esc(p.id)}" data-f="p" inputmode="numeric" placeholder="Giá hôm nay" value="${esc(v.p)}"><input class="in sm num" data-in="dyv" data-id="${esc(p.id)}" data-f="q" inputmode="decimal" placeholder="Số lượng" value="${esc(v.q)}"></div>` : ""}</div>`; }).join("") || `<div class="muted">${rest.length ? "Không có món phù hợp." : "Chưa có món đặc sản nào trong danh mục. Thêm món mới bên dưới."}</div>`}</div>
+    <button class="btn pri" data-act="dyGo" ${nsel ? "" : "disabled"}>Bán hôm nay${nsel ? " (" + nsel + " món)" : ""}</button></div>`;
+}
+ON_INPUT.dyq = el => { S.dy.q = el.value; dyLibDraw(); const e = document.querySelector('[data-in="dyq"]'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } };
+ON_CHANGE.dysel = el => { S.dy.sel[el.dataset.id] = el.checked; dyLibDraw(); };
+ON_INPUT.dyv = el => { const v = S.dy.vals[el.dataset.id] = S.dy.vals[el.dataset.id] || {}; v[el.dataset.f] = el.value; };
+ACT.dyGroup = b => { S.dy.g = b.dataset.g; dyLibDraw(); };
+ACT.dyTog = b => { S.dy[b.dataset.k] = !S.dy[b.dataset.k]; dDailySheet(); };
+ACT.dyHide = async b => { const r = await run(() => api("POST", "/api/daily", { id: b.dataset.id, hide: b.dataset.h === "1" })); if (r) { await refresh(true); dDailySheet(); } };
+ACT.dyGo = async () => {
+  const ids = Object.keys(S.dy.sel).filter(id => S.dy.sel[id] && S.products.get(id)); let ok = 0;
+  for (const id of ids) {
+    const p = S.products.get(id), v = dyRow(p), price = parseMoney(v.p), qty = parseQty(v.q);
+    if (!(price > 0) || !(qty > 0)) { toast(`Nhập giá và số lượng cho "${p.name}"`, true); break; }
+    const r = await run(() => api("POST", "/api/daily", { id, on: true, price, qty })); if (!r) break;
+    delete S.dy.sel[id]; delete S.dy.vals[id]; ok++;
+  }
+  if (ok) { toast(`Đã bật ${ok} món hôm nay`); await refresh(true); if (S.view === "dine") VIEWS.dine(true); }
+  dDailySheet();
+};
 ACT.dDaily = () => dDailySheet();
 async function dDailyDo(el, on) {
-  const card = el.closest(".card"), id = el.dataset.id;
+  const card = el.closest(".dyr"), id = el.dataset.id;
   const r = await run(() => api("POST", "/api/daily", { id, on, price: parseMoney(card.querySelector(".dy-p").value), qty: parseQty(card.querySelector(".dy-q").value) }), on ? "Đã bật món hôm nay" : "Đã ngừng bán");
   if (r) { await refresh(true); dDailySheet(); if (S.view === "dine") VIEWS.dine(true); }
 }
 ACT.dDailyAdd = async el => {
-  const c = el.closest("#dyNew"), v = k => c.querySelector(".dn-" + k).value.trim();
+  const c = el.closest("#dyAdd"), v = k => c.querySelector(".dn-" + k).value.trim();
   if (!v("n")) return toast("Nhập tên món", true);
   const body = { name: v("n"), unit: v("u") || "đĩa", group: v("g"), station: v("s"), price: parseMoney(v("p")), cost: 0, units: [], items: [], daily: true };
   if (!body.price) return toast("Nhập giá bán hôm nay", true);
