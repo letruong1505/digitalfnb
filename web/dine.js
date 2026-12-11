@@ -93,7 +93,7 @@ function dOrder(soft) {
       <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
       <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
-    <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button>${can("stock") && [...S.products.values()].some(p => p.daily && !p.hidden) ? `<button class="btn" data-act="dDaily">Món hôm nay</button>` : ""}<div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
+    <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button>${can("stock") ? `<button class="btn" data-act="dDaily">Món hôm nay</button>` : ""}<div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
       <div class="chips" style="margin:8px 0"><button class="chip" aria-pressed="${!S.dGroup}" data-act="dGroup" data-g="">Tất cả</button>${groups.map(g => `<button class="chip" aria-pressed="${S.dGroup === g}" data-act="dGroup" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
       <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed && !p.daily ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}${p.daily && !p.noTrack ? ` · còn ${fq(p.stock)}` : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
     <aside class="dbill"><div class="dhead"><div class="grow"><b style="font-size:18px">${esc(b.tableName)}</b> <span class="ps">${esc(b.areaName || "")} · ${esc(b.code)} · ${dAgo(b.opened)}</span></div>
@@ -131,7 +131,15 @@ function dDailySheet() {
       <div class="row"><span class="grow"></span>${on ? `<button class="btn" data-act="dDailyOff" data-id="${esc(p.id)}">Ngừng bán</button>` : ""}<button class="btn pri" data-act="dDailyOn" data-id="${esc(p.id)}">${on ? "Cập nhật" : "Bán hôm nay"}</button></div></div>`; };
   openSheet(`<div class="sheet-h"><h2>Món hôm nay</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
     <div class="stack"><div class="ps">Món bán theo ngày chỉ hiện trên màn hình gọi món và QR khi được bật ở đây. Nhập giá theo thời giá và số lượng có; hết số lượng là tự khóa, sang ngày mới tự tắt.</div>
-    ${list.map(row).join("") || `<div class="muted">Chưa có món nào đánh dấu "Món bán theo ngày". Vào Món / Kho, sửa món và tích ô đó.</div>`}</div>`, { wide: true });
+    ${list.map(row).join("") || `<div class="muted">Hôm nay chưa có món nào. Thêm món mới ở bên dưới.</div>`}
+    <div class="card stack" style="margin:0;border-style:dashed" id="dyNew"><b>+ Thêm món mới bán trong ngày</b>
+      <div class="grid2"><div class="field"><label>Tên món</label><input class="in dn-n" placeholder="vd Dê tái chanh"></div>
+      <div class="field"><label>Đơn vị</label><input class="in dn-u" value="đĩa" list="dlUnit"></div></div>
+      <div class="grid2"><div class="field"><label>Nhóm món</label><input class="in dn-g" list="dlDyGroup" placeholder="vd Món đặc biệt"><datalist id="dlDyGroup">${[...new Set([...S.products.values()].map(p => p.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
+      <div class="field"><label>Chế biến ở</label><select class="in dn-s"><option value="">Không in</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></div></div>
+      <div class="grid2"><div class="field"><label>Giá hôm nay (đ)</label><input class="in num dn-p" inputmode="numeric"></div>
+      <div class="field"><label>Số lượng có hôm nay</label><input class="in num dn-q" inputmode="decimal"></div></div>
+      <div class="row"><span class="grow"></span><button type="button" class="btn pri" data-act="dDailyAdd">Thêm và bán hôm nay</button></div></div></div>`, { wide: true });
 }
 ACT.dDaily = () => dDailySheet();
 async function dDailyDo(el, on) {
@@ -139,6 +147,17 @@ async function dDailyDo(el, on) {
   const r = await run(() => api("POST", "/api/daily", { id, on, price: parseMoney(card.querySelector(".dy-p").value), qty: parseQty(card.querySelector(".dy-q").value) }), on ? "Đã bật món hôm nay" : "Đã ngừng bán");
   if (r) { await refresh(true); dDailySheet(); if (S.view === "dine") VIEWS.dine(true); }
 }
+ACT.dDailyAdd = async el => {
+  const c = el.closest("#dyNew"), v = k => c.querySelector(".dn-" + k).value.trim();
+  if (!v("n")) return toast("Nhập tên món", true);
+  const body = { name: v("n"), unit: v("u") || "đĩa", group: v("g"), station: v("s"), price: parseMoney(v("p")), cost: 0, units: [], items: [], daily: true };
+  if (!body.price) return toast("Nhập giá bán hôm nay", true);
+  if (!(parseQty(v("q")) > 0)) return toast("Nhập số lượng có hôm nay", true);
+  const p = await run(() => api("POST", "/api/products", body));
+  if (!p) return;
+  const r = await run(() => api("POST", "/api/daily", { id: p.id, on: true, price: body.price, qty: parseQty(v("q")) }), "Đã thêm " + body.name + " vào món hôm nay");
+  await refresh(true); dDailySheet(); if (S.view === "dine") VIEWS.dine(true);
+};
 ACT.dDailyOn = el => dDailyDo(el, true);
 ACT.dDailyOff = el => dDailyDo(el, false);
 ACT.dAdd = el => {
