@@ -34,6 +34,7 @@ func (db *DB) SetDaily(req DailyReq, u *User) (*Product, error) {
 			p.Price = r0(req.Price)
 			p.DayOn = today()
 			p.NoTrack = false
+			p.Weighed = false // giá đã do chủ quán đặt cho hôm nay, khách quét QR cũng gọi được
 			if q := r3(req.Qty); q != p.Stock {
 				c := &Count{ID: newID(), Time: nowMs(), Kind: "count", Staff: u.Name, Note: "Món hôm nay: số lượng có"}
 				c.Lines = []CountLine{{PID: p.ID, Name: p.Name, Unit: p.Unit, Before: p.Stock, After: q, Cost: p.Cost}}

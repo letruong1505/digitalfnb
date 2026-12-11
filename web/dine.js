@@ -95,7 +95,7 @@ function dOrder(soft) {
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
     <section class="dmenu"><div class="shelf-top"><button class="btn" data-act="dBack">← Sơ đồ</button>${can("stock") && [...S.products.values()].some(p => p.daily && !p.hidden) ? `<button class="btn" data-act="dDaily">Món hôm nay</button>` : ""}<div class="search grow">${icon("search")}<input id="dQ" class="in" type="search" autocomplete="off" placeholder="Tìm món" value="${esc(S.dQ)}"></div></div>
       <div class="chips" style="margin:8px 0"><button class="chip" aria-pressed="${!S.dGroup}" data-act="dGroup" data-g="">Tất cả</button>${groups.map(g => `<button class="chip" aria-pressed="${S.dGroup === g}" data-act="dGroup" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
-      <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}${p.daily && !p.noTrack ? ` · còn ${fq(p.stock)}` : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
+      <div class="dgrid">${items.map(p => `<button class="dm" data-act="dAdd" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><span class="ps">${p.weighed && !p.daily ? "theo thời giá" : money(p.price)}${p.unit ? "/" + esc(p.unit) : ""}${p.daily && !p.noTrack ? ` · còn ${fq(p.stock)}` : ""}</span></button>`).join("") || '<div class="muted">Không có món phù hợp</div>'}</div></section>
     <aside class="dbill"><div class="dhead"><div class="grow"><b style="font-size:18px">${esc(b.tableName)}</b> <span class="ps">${esc(b.areaName || "")} · ${esc(b.code)} · ${dAgo(b.opened)}</span></div>
       <button class="btn sm" data-act="dGuests">${b.guests || 0} khách</button><button class="btn sm" data-act="dMore">⋯</button></div>
       ${(b.unprinted || []).length ? `<div class="warnbar">Phiếu ${(b.unprinted || []).map(stName).join(", ")} chưa in được. <button class="btn sm" data-act="dReprintAll">In lại</button></div>` : ""}
@@ -143,7 +143,7 @@ ACT.dDailyOn = el => dDailyDo(el, true);
 ACT.dDailyOff = el => dDailyDo(el, false);
 ACT.dAdd = el => {
   const p = S.products.get(el.dataset.id); if (!p) return;
-  if (p.weighed) return dWeighSheet(p);
+  if (p.weighed && !p.daily) return dWeighSheet(p);
   dEdit([{ op: "add", pid: p.id, qty: 1 }]);
 };
 function dWeighSheet(p) {

@@ -283,7 +283,7 @@ ON_INPUT.pfi = el => { S.pf.items[+el.dataset.i].qty = parseQty(el.value); };
 ON_INPUT.pfl = el => { S.pf.lots[+el.dataset.i].exp = el.value; };
 ON_CHANGE.pfw = el => { S.pf.weighed = el.checked; };
 ON_CHANGE.pfn = el => { S.pf.noTrack = el.checked; };
-ON_CHANGE.pfd = el => { S.pf.daily = el.checked; };
+ON_CHANGE.pfd = el => { S.pf.daily = el.checked; if (el.checked) S.pf.weighed = false; renderProductForm(); };
 ON_CHANGE.pfh = el => { S.pf.hidden = el.checked; };
 ACT.pfUnitAdd = () => { S.pf.units.push({ name: "thùng", ratio: "", price: "", barcode: "" }); renderProductForm(); };
 ACT.pfUnitRm = b => { S.pf.units.splice(+b.dataset.i, 1); renderProductForm(); };

@@ -303,7 +303,7 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 						price = op.Price
 					}
 				}
-				if p.Weighed && op.Price <= 0 {
+				if p.Weighed && !p.Daily && op.Price <= 0 {
 					return uerr("Món \"%s\" tính theo thời giá: nhập giá trước khi gọi", p.Name)
 				}
 				price = r0(price)
