@@ -111,6 +111,31 @@ public class DsUpdater {
         return any;
     }
 
+    /** Bật theo dõi khách gọi món qua QR chạy nền (có thông báo chuông và rung khi tắt màn hình). */
+    @JavascriptInterface
+    public void watch(final String server, final String token) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && act.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                act.requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 7002);
+            }
+            Intent i = new Intent(act, DsQrWatch.class);
+            i.putExtra("server", server); i.putExtra("token", token);
+            if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i); else act.startService(i);
+        } catch (Exception e) { }
+    }
+
+    @JavascriptInterface
+    public void unwatch() {
+        try {
+            act.getSharedPreferences("qrwatch", Activity.MODE_PRIVATE).edit().remove("token").apply();
+            act.stopService(new Intent(act, DsQrWatch.class));
+        } catch (Exception e) { }
+    }
+
+    /** App đang hiện trên màn hình thì không đẩy thông báo hệ thống (đã có thanh đỏ và loa trong app). */
+    @JavascriptInterface
+    public void visible(boolean v) { DsQrWatch.appVisible = v; }
+
     /** Tải và cài. Lần đầu Android hỏi cho phép "cài ứng dụng không rõ nguồn" cho Digital FnB. */
     @JavascriptInterface
     public void install(final String url) {
@@ -168,6 +193,127 @@ public class DsUpdater {
     }
 }
 '''
+JAVA_QRWATCH = r'''package vn.namlinh.digitalfnb;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import androidx.core.app.NotificationCompat;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashSet;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Chạy nền khi tắt màn hình / ở app khác: hỏi máy chủ mỗi 4 giây, có khách gọi món qua QR thì báo bằng thông báo có chuông và rung. */
+public class DsQrWatch extends Service {
+    static final String CH_WATCH = "ds_watch", CH_QR = "ds_qr";
+    static volatile boolean appVisible = false;
+    private volatile boolean run = false;
+    private Thread th;
+    private PowerManager.WakeLock wl;
+    private final Set<String> seen = new HashSet<String>();
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    private void channels() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel(CH_WATCH, "Theo dõi khách gọi món", NotificationManager.IMPORTANCE_MIN));
+        NotificationChannel q = new NotificationChannel(CH_QR, "Khách gọi món qua QR", NotificationManager.IMPORTANCE_HIGH);
+        q.enableVibration(true);
+        q.setVibrationPattern(new long[] { 0, 400, 200, 400 });
+        nm.createNotificationChannel(q);
+    }
+
+    private PendingIntent open() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (i == null) i = new Intent();
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+    }
+
+    @Override
+    public int onStartCommand(Intent in, int flags, int startId) {
+        SharedPreferences sp = getSharedPreferences("qrwatch", MODE_PRIVATE);
+        if (in != null && in.hasExtra("server")) sp.edit().putString("server", in.getStringExtra("server")).putString("token", in.getStringExtra("token")).apply();
+        final String server = sp.getString("server", ""), token = sp.getString("token", "");
+        if (server.length() == 0 || token.length() == 0) { stopSelf(); return START_NOT_STICKY; }
+        channels();
+        Notification n = new NotificationCompat.Builder(this, CH_WATCH).setSmallIcon(getApplicationInfo().icon)
+            .setContentTitle("Digital FnB").setContentText("Đang theo dõi khách gọi món qua QR").setContentIntent(open()).setOngoing(true).setPriority(NotificationCompat.PRIORITY_MIN).build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(7001, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(7001, n);
+        if (run) return START_STICKY;
+        run = true;
+        try { PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE); wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "digitalfnb:qrwatch"); wl.acquire(); } catch (Exception e) { }
+        th = new Thread(new Runnable() { public void run() { loop(server, token); } });
+        th.start();
+        return START_STICKY;
+    }
+
+    private void loop(String server, String token) {
+        while (run) {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(server + "/api/qreq").openConnection();
+                c.setConnectTimeout(4000); c.setReadTimeout(5000); c.setUseCaches(false);
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                int code = c.getResponseCode();
+                if (code == 401 || code == 403) { getSharedPreferences("qrwatch", MODE_PRIVATE).edit().remove("token").apply(); run = false; break; }
+                if (code == 200) {
+                    InputStream is = c.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096]; int n;
+                    while ((n = is.read(buf)) > 0 && bo.size() < 200000) bo.write(buf, 0, n);
+                    is.close();
+                    JSONArray arr = new JSONArray(bo.toString("UTF-8"));
+                    Set<String> now = new HashSet<String>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.getJSONObject(i);
+                        String id = o.optString("id");
+                        now.add(id);
+                        if (!seen.contains(id)) {
+                            seen.add(id);
+                            if (!appVisible) notifyQr(o.optString("tableName", "Bàn"), o.optBoolean("more", false), id);
+                        }
+                    }
+                    seen.retainAll(now);
+                }
+            } catch (Exception e) { }
+            try { Thread.sleep(4000); } catch (InterruptedException e) { break; }
+        }
+        stopSelf();
+    }
+
+    private void notifyQr(String table, boolean more, String id) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        Notification n = new NotificationCompat.Builder(this, CH_QR).setSmallIcon(getApplicationInfo().icon)
+            .setContentTitle(table + (more ? " gọi thêm món" : " gọi món")).setContentText("Khách gọi qua QR, chờ xác nhận")
+            .setContentIntent(open()).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build();
+        nm.notify(id.hashCode(), n);
+    }
+
+    @Override
+    public void onDestroy() {
+        run = false;
+        if (th != null) th.interrupt();
+        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) { }
+        super.onDestroy();
+    }
+}
+'''
 root = pathlib.Path("android")
 
 # 1. Manifest: http trong mạng nội bộ (máy chủ Digital FnB chạy http), hướng màn hình theo máy
@@ -193,6 +339,14 @@ if "REQUEST_INSTALL_PACKAGES" not in mf.read_text(encoding="utf-8"):
     mf.write_text(m, encoding="utf-8")
 for j in (root / "app/src/main/java").rglob("MainActivity.java"):
     (j.parent / "DsUpdater.java").write_text(JAVA_UPDATER, encoding="utf-8")
+    (j.parent / "DsQrWatch.java").write_text(JAVA_QRWATCH, encoding="utf-8")
+# 2c. Theo dõi khách gọi món qua QR chạy nền: quyền thông báo, dịch vụ nền
+m = mf.read_text(encoding="utf-8")
+if "DsQrWatch" not in m:
+    perms = "".join('<uses-permission android:name="android.permission.%s" />\n    ' % x for x in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE"))
+    m = m.replace("<application", perms + "<application", 1)
+    m = m.replace("</application>", '<service android:name=".DsQrWatch" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>', 1)
+    mf.write_text(m, encoding="utf-8")
 fp = root / "app/src/main/res/xml/file_paths.xml"
 fp.parent.mkdir(parents=True, exist_ok=True)
 fp.write_text('<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <external-path name="my_images" path="." />\n    <cache-path name="my_cache_images" path="." />\n</paths>\n', encoding="utf-8")

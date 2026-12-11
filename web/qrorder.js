@@ -13,13 +13,35 @@ function qrSay(txt) {
   setTimeout(() => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = "vi-VN"; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {} }, 650);
 }
 const qrText = list => list.length === 1 ? `${list[0].tableName} ${list[0].more ? "gọi thêm món" : "gọi món"}, chờ xác nhận` : `Có ${list.length} bàn gọi món, chờ xác nhận`;
+/* Điện thoại: dịch vụ nền của ứng dụng Android hỏi máy chủ khi tắt màn hình, có khách gọi thì báo bằng thông báo hệ thống kèm chuông và rung */
+let qrWatchKey = "";
+function qrWatchSync() {
+  if (!APP || !window.DSUpdater || !window.DSUpdater.watch) return;
+  const tk = store.get("tok", ""), ok = !!(S.me && !S.offline && can("sell") && tk), key = ok ? srvBase() + "|" + tk : "";
+  if (key === qrWatchKey) return; qrWatchKey = key;
+  try { if (ok) window.DSUpdater.watch(srvBase(), tk); else window.DSUpdater.unwatch(); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { try { if (window.DSUpdater && window.DSUpdater.visible) window.DSUpdater.visible(!document.hidden); } catch (e) {} });
+try { if (window.DSUpdater && window.DSUpdater.visible) window.DSUpdater.visible(!document.hidden); } catch (e) {}
+/* Trình duyệt (Windows): nhấp nháy tiêu đề và thông báo hệ thống khi cửa sổ đang ẩn */
+const qrTitle0 = document.title; let qrFlashT = null;
+function qrFlash(on) {
+  clearInterval(qrFlashT); qrFlashT = null;
+  if (!on) { document.title = qrTitle0; return; }
+  let k = 0; qrFlashT = setInterval(() => { document.title = (k++ % 2 ? "" : "🔔 Khách gọi món · ") + qrTitle0; }, 900);
+}
 async function qrPoll() {
+  qrWatchSync();
   if (!S.me || S.offline || !can("sell")) return;
   let r; try { r = await api("GET", "/api/qreq", undefined, { timeout: 5000 }); } catch (e) { return; }
   const ids = r.map(x => x.id).join(","), changed = ids !== (S.qreqs || []).map(x => x.id).join(",");
   const fresh = r.filter(x => !qrSeen.has(x.id));
   S.qreqs = r; fresh.forEach(x => qrSeen.add(x.id));
   qrBanner();
+  if (!APP) {
+    qrFlash(r.length > 0 && document.hidden);
+    if (fresh.length && document.hidden && "Notification" in window && Notification.permission === "granted") { try { new Notification(qrText(fresh), { body: "Khách gọi món qua QR, chờ xác nhận", tag: "qr" }); } catch (e) {} }
+  }
   if (S.spk) { // mỗi yêu cầu chỉ báo tối đa 3 lần (cách nhau 20 giây), sau đó chỉ còn thanh đỏ trên màn hình
     const due = r.filter(x => (qrCnt[x.id] || 0) < 3 && (!qrCnt[x.id] || Date.now() - qrLastSay > 20000));
     if (due.length) { due.forEach(x => qrCnt[x.id] = (qrCnt[x.id] || 0) + 1); qrLastSay = Date.now(); qrSay(qrText(due)); }
@@ -55,6 +77,7 @@ ACT.qrReject = async b => {
 };
 ACT.qrSpk = () => {
   S.spk = !S.spk; store.set("speaker", S.spk);
+  if (S.spk && !APP && "Notification" in window && Notification.permission === "default") { try { Notification.requestPermission(); } catch (e) {} }
   if (S.spk) { qrAudio(); qrSay("Đã bật loa báo khách gọi món"); }
   toast(S.spk ? "Máy này sẽ đọc loa khi khách gọi món" : "Đã tắt loa báo trên máy này");
   if (S.view === "dine" && !S.dBill) VIEWS.dine(true); if (S.view === "dinecfg") VIEWS.dinecfg();

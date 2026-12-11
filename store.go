@@ -62,6 +62,7 @@ type Product struct {
 	Station    string      `json:"station,omitempty"`    // trạm chế biến (mã trong Cài đặt → Trạm in): phiếu món tự in ra đúng nơi
 	Ingredient bool        `json:"ingredient,omitempty"` // nguyên liệu: không hiện trên thực đơn bán, chỉ tính tồn kho
 	NoTrack    bool        `json:"noTrack,omitempty"`    // món không theo dõi số lượng còn (luôn nấu được): khách quét QR không thấy "hết món"
+	Instant    bool        `json:"instant,omitempty"`    // món lấy ngay (bia lon, nước đóng chai): không qua bếp/bar, gửi là coi như đã ra món
 	Weighed    bool        `json:"weighed,omitempty"`    // món theo thời giá / theo cân: nhập giá và số lượng lúc gọi món
 	Daily      bool        `json:"daily,omitempty"`      // món bán theo ngày (thỉnh thoảng mới có): mặc định ẩn, chủ quán bật trong "Món hôm nay"
 	DayHide    bool        `json:"dayHide,omitempty"`    // món theo ngày đã ẩn khỏi danh mục đặc sản (không mất, hiện lại được)

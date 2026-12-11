@@ -19,3 +19,5 @@ const hasTray = false
 func runTray(o TrayOpts)        {}
 func trayRemove()               {}
 func alert(title, msg string)   { fmt.Println(title+":", msg) }
+func trayAlert(title, msg string) {}
+func beepAlert()                 {}

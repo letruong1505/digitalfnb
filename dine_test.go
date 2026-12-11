@@ -154,17 +154,21 @@ func TestKitchenReadyAndResv(t *testing.T) {
 	db, _ := OpenDB(t.TempDir())
 	owner := &User{ID: "o", Name: "Chủ", Role: "owner"}
 	dish, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Gỏi", Unit: "dĩa", Price: 50000, Station: "bep"}}, owner)
-	water, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước", Unit: "chai", Price: 10000}}, owner)
+	water, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước", Unit: "chai", Price: 10000, Instant: true}}, owner)
+	hold, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Hạt dưa", Unit: "đĩa", Price: 20000}}, owner)
 	ar, _ := db.SaveArea(Area{Name: "Tầng 1"})
 	t1, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B1"})
 	t2, _ := db.SaveTable(Table{AreaID: ar.ID, Name: "B2"})
 	b, _ := db.BillOpen(t1.ID, 2, owner)
-	b, _, _ = db.BillEdit(b.ID, BillEdit{Ops: []BillOp{{Op: "add", PID: dish.ID, Qty: 3}, {Op: "add", PID: water.ID, Qty: 1}}}, owner)
+	b, _, _ = db.BillEdit(b.ID, BillEdit{Ops: []BillOp{{Op: "add", PID: dish.ID, Qty: 3}, {Op: "add", PID: water.ID, Qty: 1}, {Op: "add", PID: hold.ID, Qty: 1}}}, owner)
 	b, _, _ = db.BillSend(b.ID, owner)
 	var dl, wl BillLine
-	for _, l := range b.Lines { if l.PID == dish.ID { dl = l } else { wl = l } }
+	var hl BillLine
+	for _, l := range b.Lines { switch l.PID { case dish.ID: dl = l; case water.ID: wl = l; default: hl = l } }
 	if dl.Ready != 0 || dl.SentAt == 0 { t.Fatalf("món bếp chưa làm: %+v", dl) }
-	if wl.Ready != wl.Sent { t.Fatalf("món không qua trạm coi như ra luôn: %+v", wl) }
+	if wl.Ready != wl.Sent { t.Fatalf("món lấy ngay coi như ra luôn: %+v", wl) }
+	if hl.Ready != 0 { t.Fatalf("món không quầy, không phải lấy ngay: chờ nhân viên bấm: %+v", hl) }
+	if b2, err := db.BillReady(b.ID, []string{hl.ID}, false, owner); err != nil || b2.line(hl.ID).Ready != hl.Sent { t.Fatal("nhân viên bấm Ra món", err) }
 	b, err := db.BillReady(b.ID, []string{dl.ID}, false, owner)
 	if err != nil { t.Fatal(err) }
 	for _, l := range b.Lines { if l.PID == dish.ID && l.Ready != 3 { t.Fatalf("ready %v", l.Ready) } }

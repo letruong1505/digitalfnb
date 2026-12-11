@@ -161,6 +161,26 @@ func addIcon(withBalloon bool) {
 	pShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&nid)))
 }
 
+// trayAlert hiện thông báo nổi ở góc màn hình Windows (từ biểu tượng khay hệ thống).
+func trayAlert(title, msg string) {
+	trayMu.Lock()
+	defer trayMu.Unlock()
+	if trayHwnd == 0 { return }
+	nid := trayNid
+	nid.UFlags = nifInfo
+	copyU16(nid.SzInfo[:], msg)
+	copyU16(nid.SzInfoTitle[:], title)
+	nid.DwInfoFlags = niifInfo
+	pShellNotifyIcon.Call(nimModify, uintptr(unsafe.Pointer(&nid)))
+}
+
+// beepAlert phát hai tiếng chuông ở loa máy tính chủ để thu ngân nghe thấy dù đang ở cửa sổ khác.
+func beepAlert() {
+	pBeep := kernel32.NewProc("Beep")
+	pBeep.Call(880, 180)
+	pBeep.Call(660, 260)
+}
+
 func showMenu(hwnd uintptr) {
 	m, _, _ := pCreatePopupMenu.Call()
 	if m == 0 { return }

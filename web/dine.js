@@ -88,8 +88,9 @@ function dOrder(soft) {
   const groups = [...new Set([...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p)).map(p => p.group || "Khác"))].sort();
   const items = [...S.products.values()].filter(p => !p.hidden && !p.ingredient && !dayOff(p) && (!S.dGroup || (p.group || "Khác") === S.dGroup) && (!S.dQ.trim() || textHit(p, S.dQ) || prodMatch(p, S.dQ)));
   const un = b.lines.filter(l => l.qty - l.sent > 1e-9).length, tot = dTotal(b);
+  const waitN = String(b.id).startsWith("off:") ? 0 : b.lines.filter(l => !l.station && !l.queued && l.sent >= l.qty && l.qty > 0 && (l.ready || 0) < l.sent).length;
   const lines = b.lines.map(l => `<div class="dl ${l.sent >= l.qty ? "sent" : ""}"><div class="grow" data-act="dLine" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.note ? `<div class="ps">→ ${esc(l.note)}</div>` : ""}
-      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.queued ? ` · <span style="color:var(--amber)">đã lưu, chờ có mạng để gửi bếp/bar</span>` : l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}${l.station ? ", đang làm" : ""}</span>`) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
+      <div class="ps">${money(l.price)}/${esc(l.unit || "")}${l.queued ? ` · <span style="color:var(--amber)">đã lưu, chờ có mạng để gửi bếp/bar</span>` : l.sent >= l.qty ? (l.station && l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ ${esc(stName(l.station))} đã làm xong</b>` : (l.ready >= l.sent ? ` · <b style="color:var(--green-text)">✓ đã ra món</b>` : l.station ? ` · <span style="color:var(--green-text)">đã gửi ${esc(stName(l.station))}, đang làm</span>` : ` · <span style="color:var(--amber)">chờ ra món</span> <button class="btn sm pri" data-act="dReady" data-id="${esc(l.id)}">Ra món</button>`)) : l.sent > 0 ? ` · gửi ${fq(l.sent)}/${fq(l.qty)}` : l.station ? ` · <span style="color:var(--amber)">chưa gửi</span>` : ""}</div></div>
       <div class="qty"><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="-1" aria-label="Bớt">−</button><b class="num" data-act="dLine" data-id="${esc(l.id)}">${fq(l.qty)}</b><button class="btn sm" data-act="dQty" data-id="${esc(l.id)}" data-d="1" aria-label="Thêm">+</button></div>
       <div class="num r" style="width:84px">${fmt(l.qty * l.price)}</div></div>`).join("") || `<div class="muted" style="padding:20px;text-align:center">Chưa gọi món nào. Chạm món bên trái để thêm.</div>`;
   $("#main").innerHTML = `<div class="dine dtab-${S.dTab}">
@@ -99,7 +100,7 @@ function dOrder(soft) {
     <aside class="dbill"><div class="dhead"><div class="grow"><b style="font-size:18px">${esc(b.tableName)}</b> <span class="ps">${esc(b.areaName || "")} · ${esc(b.code)} · ${dAgo(b.opened)}</span></div>
       <button class="btn sm" data-act="dGuests">${b.guests || 0} khách</button><button class="btn sm" data-act="dMore">⋯</button></div>
       ${(b.unprinted || []).length ? `<div class="warnbar">Phiếu ${(b.unprinted || []).map(stName).join(", ")} chưa in được. <button class="btn sm" data-act="dReprintAll">In lại</button></div>` : ""}
-      <div class="dlines">${lines}</div>
+      ${waitN ? `<div class="warnbar" style="display:flex;align-items:center;gap:8px"><span class="grow">${waitN} món chờ ra</span><button class="btn sm pri" data-act="dReady" data-id="">Ra hết</button></div>` : ""}<div class="dlines">${lines}</div>
       <div class="dfoot"><div class="row"><span class="grow">Tạm tính</span><b class="num" style="font-size:20px">${money(tot)}</b></div>
         <div class="dacts"><button class="btn" data-act="dPre" ${tot ? "" : "disabled"}>${icon("print")}<span>Tạm tính</span></button>
         <button class="btn ${un ? "pri" : ""}" data-act="dSend" ${un ? "" : "disabled"}><span>Gửi bếp/bar${un ? `<small>${un} món mới</small>` : ""}</span></button>
@@ -255,6 +256,14 @@ ACT.dLine = el => {
 ACT.dLineDel = el => {
   const b = dBillOf(S.dBill), l = b && b.lines.find(x => x.id === el.dataset.id); if (!l) return;
   closeSheet(); if (l.sent > 0) return dReasonSheet(l, 0); dEdit([{ op: "qty", line: l.id, qty: 0 }]);
+};
+ACT.dReady = async el => {
+  const b = dBillOf(S.dBill); if (!b || String(b.id).startsWith("off:")) return;
+  const id = el.dataset.id;
+  const ids = id ? [id] : b.lines.filter(l => !l.station && l.sent >= l.qty && l.qty > 0 && (l.ready || 0) < l.sent).map(l => l.id);
+  if (!ids.length) return;
+  const r = await run(() => api("POST", `/api/bills/${b.id}/ready`, { lines: ids }));
+  if (r) { await dineLoad(true); VIEWS.dine(true); }
 };
 ACT.dSend = async () => {
   if (String(S.dBill).startsWith("off:")) return offSend();

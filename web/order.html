@@ -52,7 +52,7 @@ function draw() {
   for (const c of D.camps || []) h += `<div class="camp"><b>🎉 ${esc(c.name)}</b><small>Từ ${dmy(c.from)} đến ${dmy(c.to)}</small><ul>${(c.lines || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
   if (msg) h += `<div class="msg ${msg.k}">${esc(msg.t)}</div>`;
   for (const r of D.recent || []) h += `<div class="msg err">Nhân viên chưa nhận yêu cầu gọi ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}${r.reason ? ": " + esc(r.reason) : ""}. Vui lòng gọi nhân viên.</div>`;
-  for (const r of D.pending || []) h += `<div class="msg warn"><b>Đang chờ nhân viên xác nhận:</b> ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}</div>`;
+  for (const r of D.pending || []) h += `<div class="msg warn"><b>Đã nhận đơn – chờ nhân viên xác nhận:</b> ${esc(r.lines.map(l => l.name + " ×" + fq(l.qty)).join(", "))}</div>`;
   if (D.bill.length) {
     const tot = D.bill.reduce((a, l) => a + l.qty * l.price, 0);
     h += `<h3>Món bàn bạn đã gọi</h3><div class="card">` + D.bill.map(l => `<div class="it"><div class="n"><b>${esc(l.name)} ×${fq(l.qty)}</b>${l.note ? `<small>${esc(l.note)}</small>` : ""}</div><span class="tag ${l.status === "Đã ra món" ? "g" : "w"}">${esc(l.status)}</span></div>`).join("") + `<div class="row tot" style="padding-top:8px"><span>Tạm tính</span><span>${money(tot)}</span></div></div>`;

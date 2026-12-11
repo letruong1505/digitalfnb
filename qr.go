@@ -426,9 +426,9 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 					if l.Qty <= 0 {
 						continue
 					}
-					status := "Đã gửi bếp/bar"
+					status := "Đã nhận đơn – chờ ra món"
 					if l.Sent < l.Qty {
-						status = "Chờ gửi bếp"
+						status = "Đã nhận đơn"
 					} else if l.Ready >= l.Sent {
 						status = "Đã ra món"
 					}
@@ -477,6 +477,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			failErr(w, err)
 			return
 		}
+		go qrNotify(q)
 		writeJSON(w, q)
 	})
 	m.HandleFunc("GET /api/qreq", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {

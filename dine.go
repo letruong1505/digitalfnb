@@ -48,6 +48,7 @@ type BillLine struct {
 	Price     float64 `json:"price"` // giá một đơn vị
 	Note      string  `json:"note,omitempty"`
 	Station   string  `json:"station,omitempty"`
+	Instant   bool    `json:"instant,omitempty"`   // món lấy ngay: không cần ai bấm "Ra món"
 	Sent      float64 `json:"sent"`                // phần đã gửi xuống bếp/bar
 	Ready     float64 `json:"ready,omitempty"`     // phần bếp/bar đã làm xong
 	SentAt    int64   `json:"sentAt,omitempty"`    // lúc gửi gần nhất
@@ -318,7 +319,7 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 					}
 				}
 				if !merged {
-					b.Lines = append(b.Lines, BillLine{ID: newID(), PID: p.ID, Name: p.Name, Unit: p.Unit, Qty: r3(op.Qty), Price: price, Note: note, Station: p.Station, Staff: u.Name, Time: nowMs()})
+					b.Lines = append(b.Lines, BillLine{ID: newID(), PID: p.ID, Name: p.Name, Unit: p.Unit, Qty: r3(op.Qty), Price: price, Note: note, Station: p.Station, Instant: p.Instant, Staff: u.Name, Time: nowMs()})
 				}
 				b.logf(u, "Gọi %s × %s", p.Name, fq(op.Qty))
 			case "qty":
@@ -335,7 +336,7 @@ func (db *DB) BillEdit(id string, in BillEdit, u *User) (*Bill, []ticketJob, err
 				}
 				if nq > l.Qty {
 					if l.Sent > 0 { // gọi thêm món đã gửi: tách dòng mới để bếp thấy phần thêm
-						b.Lines = append(b.Lines, BillLine{ID: newID(), PID: l.PID, Name: l.Name, Unit: l.Unit, Qty: r3(nq - l.Qty), Price: l.Price, Note: l.Note, Station: l.Station, Staff: u.Name, Time: nowMs()})
+						b.Lines = append(b.Lines, BillLine{ID: newID(), PID: l.PID, Name: l.Name, Unit: l.Unit, Qty: r3(nq - l.Qty), Price: l.Price, Note: l.Note, Station: l.Station, Instant: l.Instant, Staff: u.Name, Time: nowMs()})
 						b.logf(u, "Gọi thêm %s × %s", l.Name, fq(nq-l.Qty))
 						continue
 					}
@@ -442,7 +443,9 @@ func sendLines(b *Bill, u *User) ([]ticketJob, error) {
 		l.Sent = l.Qty
 		l.SentAt = nowMs()
 		if l.Station == "" {
-			l.Ready = l.Sent
+			if l.Instant {
+				l.Ready = l.Sent
+			}
 			continue
 		}
 		j := by[l.Station]

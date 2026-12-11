@@ -249,6 +249,7 @@ function renderProductForm() {
       <div class="ps">Phần tồn không thuộc lô nào: ${fq(Math.max(0, f.stock - f.lots.reduce((a, l) => a + l.qty, 0)))} ${esc(f.unit)}. Bán hàng tự trừ lô hạn gần nhất trước.</div></fieldset>` : ""}`}
     ${f.ingredient ? "" : `<div class="grid2"><div class="field"><label for="pf-station">Chế biến ở (in phiếu gọi món)</label><select id="pf-station" class="in" data-in="pf" data-f="station"><option value="">Không in (nước đóng chai, món lấy ngay)</option>${(S.settings.stations || []).map(t => `<option value="${esc(t.id)}" ${f.station === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
     <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>
+    ${f.station ? "" : `<label class="check"><input type="checkbox" data-in="pfi" ${f.instant ? "checked" : ""}> Món lấy ngay (bia lon, nước đóng chai): gửi là tính đã ra món, nhân viên khỏi bấm "Ra món"</label>`}
     <label class="check"><input type="checkbox" data-in="pfn" ${f.noTrack ? "checked" : ""}> Không theo dõi số lượng còn (món luôn nấu được, khách quét QR không thấy "hết món")</label>`}
     ${f.ingredient || f.isCombo ? "" : `<label class="check"><input type="checkbox" data-in="pfd" ${f.daily ? "checked" : ""}> Món bán theo ngày (thỉnh thoảng mới có: mặc định ẩn, chủ quán bật trong "Món hôm nay" kèm giá và số lượng)</label>`}
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
@@ -282,6 +283,7 @@ ON_INPUT.pfu = el => { S.pf.units[+el.dataset.i][el.dataset.f] = el.value; };
 ON_INPUT.pfi = el => { S.pf.items[+el.dataset.i].qty = parseQty(el.value); };
 ON_INPUT.pfl = el => { S.pf.lots[+el.dataset.i].exp = el.value; };
 ON_CHANGE.pfw = el => { S.pf.weighed = el.checked; };
+ON_CHANGE.pfi = el => { S.pf.instant = el.checked; };
 ON_CHANGE.pfn = el => { S.pf.noTrack = el.checked; };
 ON_CHANGE.pfd = el => { S.pf.daily = el.checked; if (el.checked) S.pf.weighed = false; renderProductForm(); };
 ON_CHANGE.pfh = el => { S.pf.hidden = el.checked; };
@@ -294,7 +296,7 @@ async function saveProductForm() {
   const f = S.pf;
   const body = {
     id: f.id || "", code: f.code || "", name: f.name, group: f.group || "", unit: f.isCombo ? (f.unit || "combo") : f.unit, barcode: f.barcode || "", location: f.location || "", alias: f.alias || "",
-    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", weighed: !!f.weighed, daily: !!f.daily, noTrack: !!f.noTrack, ingredient: !!f.ingredient,
+    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", instant: !f.station && !!f.instant, weighed: !!f.weighed, daily: !!f.daily, noTrack: !!f.noTrack, ingredient: !!f.ingredient,
     units: (f.units || []).map(u => ({ name: String(u.name || "").trim(), ratio: parseQty(u.ratio), price: parseMoney(u.price), barcode: String(u.barcode || "").trim() })),
     items: (f.items || []).map(it => ({ pid: it.pid, qty: parseQty(it.qty) })),
   };
