@@ -31,6 +31,8 @@ type QReq struct {
 	More      bool    `json:"more"`   // bàn đã có đơn mở: đây là gọi thêm
 	By        string  `json:"by,omitempty"`
 	Reason    string  `json:"reason,omitempty"`
+	Kind      string  `json:"kind,omitempty"` // "" = gọi món | "pay" = khách yêu cầu tính tiền
+	Total     float64 `json:"total,omitempty"` // tạm tính lúc yêu cầu tính tiền
 }
 
 var qrRate = struct {
@@ -234,7 +236,7 @@ func (db *DB) QROrder(tok string, in qrIn) (*QReq, error) {
 			if r.Status != "pending" && now-r.Time > 24*3600*1000 {
 				delete(s.QReqs, id)
 				t.del("qreq", id)
-			} else if r.Status == "pending" && r.TableID == tb.ID {
+			} else if r.Status == "pending" && r.TableID == tb.ID && r.Kind == "" {
 				pend++
 			}
 		}
@@ -289,6 +291,46 @@ func (db *DB) QROrder(tok string, in qrIn) (*QReq, error) {
 	return out, err
 }
 
+// QRPay: khách (đã xác nhận trên điện thoại) yêu cầu tính tiền. Mỗi bàn chỉ có một yêu cầu chờ; gửi lại thì trả yêu cầu đang chờ.
+func (db *DB) QRPay(tok string) (*QReq, bool, error) {
+	var out *QReq
+	fresh := false
+	err := db.Do(func(s *State, t *Tx) error {
+		if !s.Settings.QROn {
+			return uerr("Quán chưa mở tính năng gọi món bằng mã QR")
+		}
+		tb := qrTableByToken(s, tok)
+		if tb == nil {
+			return uerr("Mã QR không hợp lệ. Hãy nhờ nhân viên hỗ trợ")
+		}
+		b := openBillFor(s, tb.ID)
+		total := 0.0
+		if b != nil {
+			for _, l := range b.Lines {
+				total += l.Qty * l.Price
+			}
+		}
+		if b == nil || total <= 0 {
+			return uerr("Bàn chưa có món nào để tính tiền")
+		}
+		for _, r := range s.QReqs {
+			if r.Status == "pending" && r.Kind == "pay" && r.TableID == tb.ID {
+				out = r
+				return nil
+			}
+		}
+		req := &QReq{ID: newID(), TableID: tb.ID, TableName: tb.Name, Time: nowMs(), Status: "pending", Kind: "pay", More: true, Lines: []QLine{}, Total: total}
+		if a := s.Areas[tb.AreaID]; a != nil {
+			req.AreaName = a.Name
+		}
+		s.QReqs[req.ID] = req
+		t.put("qreq", req.ID, req)
+		out, fresh = req, true
+		return nil
+	})
+	return out, fresh, err
+}
+
 // QRDecide: thu ngân xác nhận (đưa món vào đơn, gửi bếp/bar) hoặc từ chối yêu cầu của khách.
 func (db *DB) QRDecide(id string, accept bool, reason string, u *User) ([]ticketJob, error) {
 	var req *QReq
@@ -312,7 +354,7 @@ func (db *DB) QRDecide(id string, accept bool, reason string, u *User) ([]ticket
 	if err != nil {
 		return nil, err
 	}
-	if !accept {
+	if !accept || req.Kind == "pay" {
 		return nil, nil
 	}
 	undo := func() {
@@ -390,6 +432,7 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 			Bill    []bl    `json:"bill"`
 			Pending []*QReq `json:"pending"`
 			Recent  []*QReq `json:"recent"`
+			Pay     string  `json:"pay,omitempty"` // yêu cầu tính tiền của bàn: pending | ack
 		}{Menu: []item{}, Camps: []camp{}, Bill: []bl{}, Pending: []*QReq{}, Recent: []*QReq{}}
 		ok := false
 		s.db.Read(func(st *State) {
@@ -440,7 +483,13 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 				if q.TableID != tb.ID {
 					continue
 				}
-				if q.Status == "pending" {
+				if q.Kind == "pay" {
+					if q.Status == "pending" {
+						out.Pay = "pending"
+					} else if out.Pay == "" && q.Status == "accepted" && now-q.Time < 20*60*1000 {
+						out.Pay = "ack"
+					}
+				} else if q.Status == "pending" {
 					out.Pending = append(out.Pending, q)
 				} else if now-q.Time < 30*60*1000 && q.Status == "rejected" {
 					out.Recent = append(out.Recent, q)
@@ -479,6 +528,26 @@ func (s *Server) qrRoutes(m *http.ServeMux) {
 		}
 		go qrNotify(q)
 		writeJSON(w, q)
+	})
+	m.HandleFunc("POST /api/qr/{token}/pay", func(w http.ResponseWriter, r *http.Request) {
+		ip := "pay|" + qrClientIP(r)
+		qrRate.Lock()
+		if t, ok := qrRate.m[ip]; ok && time.Since(t) < 4*time.Second {
+			qrRate.Unlock()
+			fail(w, 429, "Bạn thao tác quá nhanh, vui lòng thử lại sau vài giây")
+			return
+		}
+		qrRate.m[ip] = time.Now()
+		qrRate.Unlock()
+		q, fresh, err := s.db.QRPay(r.PathValue("token"))
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		if fresh {
+			go qrNotify(q)
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	})
 	m.HandleFunc("GET /api/qreq", s.auth("sell", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var out []*QReq

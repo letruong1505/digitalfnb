@@ -17,7 +17,7 @@ input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-rad
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6}
 .bar button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:700 17px inherit}.bar button:disabled{opacity:.4}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:var(--mut)}.tag.w{background:#fdf0d5;color:var(--warn)}.tag.g{background:#dff3e6;color:var(--ok)}.tag.r{background:#fbe0dc;color:var(--bad)}
-.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.camp{background:linear-gradient(135deg,#c0392b,#e67e22);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.camp b{font-size:17px;display:block}.camp small{display:block;opacity:.95;margin-top:2px}.camp ul{margin:6px 0 0;padding-left:18px}.old{text-decoration:line-through;color:var(--mut);margin-right:6px}.sale{color:var(--bad);font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
+.paybtn{display:block;width:100%;padding:13px;margin:0 0 14px;border:2px solid var(--pri);border-radius:12px;background:#fff;color:var(--pri);font:700 16px inherit}.mdl{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}.mdl>div{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%}.mdl h3{margin:0 0 6px;font-size:19px}.mdl p{margin:0 0 16px;color:#444;font-size:15px}.mdl .ac{display:flex;gap:10px}.mdl .ac button{flex:1;padding:13px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 16px inherit}.mdl .ac .y{background:var(--pri);color:#fff;border-color:var(--pri)}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}.msg.ok{background:#dff3e6;color:#14532d}.msg.err{background:#fbe0dc;color:#7f1d1d}.card.out{opacity:.5}.card.out .n b{text-decoration:line-through}.left.out{font-weight:700}.camp{background:linear-gradient(135deg,#c0392b,#e67e22);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px}.camp b{font-size:17px;display:block}.camp small{display:block;opacity:.95;margin-top:2px}.camp ul{margin:6px 0 0;padding-left:18px}.old{text-decoration:line-through;color:var(--mut);margin-right:6px}.sale{color:var(--bad);font-weight:700}.msg.warn{background:#fdf0d5;color:#7c4a03}
 .q{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;gap:8px}.tot{font-weight:700}
 </style></head><body>
@@ -56,6 +56,9 @@ function draw() {
   if (D.bill.length) {
     const tot = D.bill.reduce((a, l) => a + l.qty * l.price, 0);
     h += `<h3>Món bàn bạn đã gọi</h3><div class="card">` + D.bill.map(l => `<div class="it"><div class="n"><b>${esc(l.name)} ×${fq(l.qty)}</b>${l.note ? `<small>${esc(l.note)}</small>` : ""}</div><span class="tag ${l.status === "Đã ra món" ? "g" : "w"}">${esc(l.status)}</span></div>`).join("") + `<div class="row tot" style="padding-top:8px"><span>Tạm tính</span><span>${money(tot)}</span></div></div>`;
+    h += D.pay === "pending" ? `<div class="msg ok">💰 Đã báo thu ngân. Vui lòng chờ nhân viên đến tính tiền.</div>`
+      : D.pay === "ack" ? `<div class="msg ok">💰 Nhân viên đã nhận yêu cầu và đang đến tính tiền cho bạn.</div>`
+      : `<button id="payBtn" class="paybtn" type="button">💰 Yêu cầu tính tiền</button>`;
   }
   h += `<input class="q" id="q" type="text" placeholder="Tìm món…" value="${esc(q)}">`;
   const list = D.menu.filter(p => !q || p.name.toLowerCase().includes(q.toLowerCase()));
@@ -73,6 +76,7 @@ function draw() {
       ${c ? `<input type="text" data-n="${p.id}" placeholder="Ghi chú món này (ít cay, không hành…)" value="${esc(notes[p.id] || "")}" maxlength="80" style="margin-bottom:8px">` : ""}</div>`;
   }
   m.innerHTML = h;
+  const pb = $("#payBtn"); if (pb) pb.onclick = askPay;
   const qi = $("#q"); qi.oninput = () => { q = qi.value; draw(); const e = $("#q"); e.focus(); e.setSelectionRange(q.length, q.length); };
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const id = b.dataset.id, p = D.menu.find(x => x.id === id);
     if (b.dataset.full) { msg = { k: "err", t: p.left === 0 ? `${p.name} đã hết, vui lòng chọn món khác.` : `${p.name} chỉ còn ${fq(p.left)} phần.` }; draw(); window.scrollTo(0, 0); return; } let n = (cart[id] || 0) + +b.dataset.d; if (p.left >= 0) n = Math.min(n, p.left); n = Math.max(0, Math.min(50, n)); if (n) cart[id] = n; else { delete cart[id]; delete notes[id]; } msg = null; draw(); });
@@ -80,6 +84,22 @@ function draw() {
   if (focus) { const e = m.querySelector(`[data-n="${focus}"]`); if (e) { e.focus(); e.setSelectionRange(fv.length, fv.length); } }
   const n = Object.values(cart).reduce((a, b) => a + b, 0), tot = Object.entries(cart).reduce((a, [id, c]) => a + c * (D.menu.find(x => x.id === id).sale || D.menu.find(x => x.id === id).price), 0);
   $("#bar").hidden = !n; $("#go").disabled = busy; $("#go").textContent = busy ? "Đang gửi…" : `Gửi gọi món · ${n} phần · ${money(tot)}`;
+}
+function askPay() {
+  const tot = D.bill.reduce((a, l) => a + l.qty * l.price, 0), wait = (D.pending || []).length;
+  const el = document.createElement("div"); el.className = "mdl";
+  el.innerHTML = `<div><h3>Yêu cầu tính tiền?</h3><p>${esc(D.table)} · tạm tính <b>${money(tot)}</b>.${wait ? `<br>Bạn còn món đang chờ nhân viên xác nhận, món đó chưa nằm trong số tiền trên.` : ""}<br>Nhân viên sẽ đến thanh toán cho bạn.</p><div class="ac"><button type="button" id="payNo">Gọi thêm món</button><button type="button" class="y" id="payYes">Xác nhận</button></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector("#payNo").onclick = () => el.remove();
+  el.querySelector("#payYes").onclick = async () => {
+    const y = el.querySelector("#payYes"); y.disabled = true; y.textContent = "Đang gửi…";
+    try {
+      const r = await fetch("/api/qr/" + tok + "/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const j = await r.json().catch(() => ({}));
+      msg = r.ok ? null : { k: "err", t: j.error || "Không gửi được, vui lòng thử lại" };
+    } catch (e) { msg = { k: "err", t: "Mất kết nối với quán, vui lòng thử lại" }; }
+    el.remove(); await load(); window.scrollTo(0, 0);
+  };
 }
 $("#go").onclick = async () => {
   if (busy) return; busy = true; draw();

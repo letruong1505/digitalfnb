@@ -285,7 +285,7 @@ public class DsQrWatch extends Service {
                         now.add(id);
                         if (!seen.contains(id)) {
                             seen.add(id);
-                            if (!appVisible) notifyQr(o.optString("tableName", "Bàn"), o.optBoolean("more", false), id);
+                            if (!appVisible) notifyQr(o.optString("tableName", "Bàn"), o.optBoolean("more", false), o.optString("kind", ""), id);
                         }
                     }
                     seen.retainAll(now);
@@ -296,10 +296,11 @@ public class DsQrWatch extends Service {
         stopSelf();
     }
 
-    private void notifyQr(String table, boolean more, String id) {
+    private void notifyQr(String table, boolean more, String kind, String id) {
+        boolean pay = "pay".equals(kind);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         Notification n = new NotificationCompat.Builder(this, CH_QR).setSmallIcon(getApplicationInfo().icon)
-            .setContentTitle(table + (more ? " gọi thêm món" : " gọi món")).setContentText("Khách gọi qua QR, chờ xác nhận")
+            .setContentTitle(table + (pay ? " cần thanh toán" : more ? " gọi thêm món" : " gọi món")).setContentText(pay ? "Khách yêu cầu tính tiền qua QR" : "Khách gọi qua QR, chờ xác nhận")
             .setContentIntent(open()).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build();
         nm.notify(id.hashCode(), n);

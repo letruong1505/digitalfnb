@@ -10,8 +10,9 @@ func qrNotify(q *QReq) {
 	if q == nil { return }
 	if time.Since(qrNotifyLast) < 3*time.Second { return }
 	qrNotifyLast = time.Now()
-	what := "gọi món"
+	what, msg := "gọi món", "Khách gọi qua QR, chờ xác nhận"
 	if q.More { what = "gọi thêm món" }
-	trayAlert(q.TableName+" "+what, "Khách gọi qua QR, chờ xác nhận")
+	if q.Kind == "pay" { what, msg = "cần thanh toán", "Khách yêu cầu tính tiền qua QR" }
+	trayAlert(q.TableName+" "+what, msg)
 	beepAlert()
 }

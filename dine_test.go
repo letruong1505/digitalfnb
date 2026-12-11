@@ -247,6 +247,14 @@ func TestQROrder(t *testing.T) {
 	if _, err := db.QRDecide(r2.ID, false, "hết đá", u); err != nil { t.Fatal(err) }
 	db.Read(func(s *State) { left = qrLeft(s, s.Products[beer.ID], qrCommitted(s)) })
 	if left != 2 || len(qrPending(db.S)) != 0 { t.Fatalf("từ chối phải trả lại tồn: %v", left) }
+	// yêu cầu tính tiền: một yêu cầu chờ mỗi bàn, không đụng tới đơn, thu ngân "đã biết" thì không thêm món
+	p1, fresh, err := db.QRPay(tok)
+	if err != nil || !fresh || p1.Kind != "pay" || p1.Total != 60000 { t.Fatal(err, p1) }
+	if p2, fresh2, _ := db.QRPay(tok); fresh2 || p2.ID != p1.ID { t.Fatal("trùng yêu cầu tính tiền") }
+	if _, err := db.QRDecide(p1.ID, true, "", u); err != nil { t.Fatal(err) }
+	db.Read(func(s *State) { b = openBillFor(s, tb.ID) })
+	if len(b.Lines) != 1 { t.Fatalf("tính tiền không được thêm món: %+v", b.Lines) }
+	if _, _, err := db.QRPay(tok + "x"); err == nil { t.Fatal("mã sai vẫn nhận") }
 	// món hết hàng (tồn 0) phải báo hết; món "không theo dõi" thì luôn gọi được
 	fish, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Cá lóc nướng", Unit: "con", Price: 180000, Station: "bep"}}, u)
 	free, _ := db.SaveProduct(ProductReq{Product: Product{Name: "Nước đá", Unit: "ly", Price: 1000, NoTrack: true}}, u)

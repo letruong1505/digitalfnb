@@ -12,7 +12,8 @@ function qrSay(txt) {
   if (!("speechSynthesis" in window)) return;
   setTimeout(() => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = "vi-VN"; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {} }, 650);
 }
-const qrText = list => list.length === 1 ? `${list[0].tableName} ${list[0].more ? "gọi thêm món" : "gọi món"}, chờ xác nhận` : `Có ${list.length} bàn gọi món, chờ xác nhận`;
+const qrWhat = r => r.kind === "pay" ? "cần thanh toán" : r.more ? "gọi thêm món" : "gọi món";
+const qrText = list => list.length === 1 ? (list[0].kind === "pay" ? `${list[0].tableName} cần thanh toán` : `${list[0].tableName} ${qrWhat(list[0])}, chờ xác nhận`) : list.every(x => x.kind === "pay") ? `Có ${list.length} bàn cần thanh toán` : `Có ${list.length} bàn gọi, chờ xử lý`;
 /* Điện thoại: dịch vụ nền của ứng dụng Android hỏi máy chủ khi tắt màn hình, có khách gọi thì báo bằng thông báo hệ thống kèm chuông và rung */
 let qrWatchKey = "";
 function qrWatchSync() {
@@ -40,7 +41,7 @@ async function qrPoll() {
   qrBanner();
   if (!APP) {
     qrFlash(r.length > 0 && document.hidden);
-    if (fresh.length && document.hidden && "Notification" in window && Notification.permission === "granted") { try { new Notification(qrText(fresh), { body: "Khách gọi món qua QR, chờ xác nhận", tag: "qr" }); } catch (e) {} }
+    if (fresh.length && document.hidden && "Notification" in window && Notification.permission === "granted") { try { new Notification(qrText(fresh), { body: fresh[0].kind === "pay" ? "Khách yêu cầu tính tiền qua QR" : "Khách gọi món qua QR, chờ xác nhận", tag: "qr" }); } catch (e) {} }
   }
   if (S.spk) { // mỗi yêu cầu chỉ báo tối đa 3 lần (cách nhau 20 giây), sau đó chỉ còn thanh đỏ trên màn hình
     const due = r.filter(x => (qrCnt[x.id] || 0) < 3 && (!qrCnt[x.id] || Date.now() - qrLastSay > 20000));
@@ -57,19 +58,29 @@ function qrBanner() {
   if (!S.qreqs.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("button"); el.id = "qrBan"; el.className = "qrban"; el.dataset.act = "qrOpen"; document.body.appendChild(el); }
   const f = S.qreqs[0], n = S.qreqs.length;
-  el.innerHTML = `<b>🔔 ${esc(f.tableName)} ${f.more ? "gọi thêm món" : "gọi món"}</b> · chờ xác nhận${n > 1 ? ` · +${n - 1} bàn khác` : ""}<span>Bấm để xem</span>`;
+  el.innerHTML = `<b>🔔 ${esc(f.tableName)} ${qrWhat(f)}</b>${f.kind === "pay" ? "" : " · chờ xác nhận"}${n > 1 ? ` · +${n - 1} bàn khác` : ""}<span>Bấm để xem</span>`;
 }
 function qrOpen(soft) {
   if (!S.qreqs.length) return closeSheet();
   const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "vừa xong" : m + " phút trước"; };
-  openSheet(`<div id="qrSheet"><div class="sheet-h"><h2>Khách gọi món qua QR</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><div class="stack">${S.qreqs.map(r => `<div class="card stack" style="margin:0"><div class="row"><b class="grow">${esc(r.tableName)}${r.areaName ? ` <span class="ps">${esc(r.areaName)}</span>` : ""} · ${r.more ? "gọi thêm" : "gọi món"}</b><span class="ps">${ago(r.time)}</span></div>
+  openSheet(`<div id="qrSheet"><div class="sheet-h"><h2>Khách gọi món qua QR</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div><div class="stack">${S.qreqs.map(r => r.kind === "pay" ? `<div class="card stack" style="margin:0"><div class="row"><b class="grow">💰 ${esc(r.tableName)}${r.areaName ? ` <span class="ps">${esc(r.areaName)}</span>` : ""} cần thanh toán</b><span class="ps">${ago(r.time)}</span></div>
+    <div class="row"><span class="grow">Tạm tính lúc khách bấm</span><b class="num">${money(r.total || 0)}</b></div>
+    <div class="row"><button class="btn" data-act="qrAccept" data-id="${esc(r.id)}">Đã biết</button><span class="grow"></span><button class="btn pri" data-act="qrPayOpen" data-id="${esc(r.id)}">Mở đơn để thanh toán</button></div></div>` : `<div class="card stack" style="margin:0"><div class="row"><b class="grow">${esc(r.tableName)}${r.areaName ? ` <span class="ps">${esc(r.areaName)}</span>` : ""} · ${r.more ? "gọi thêm" : "gọi món"}</b><span class="ps">${ago(r.time)}</span></div>
     ${r.lines.map(l => `<div class="row"><span class="grow"><b>${esc(l.name)}</b> ×${fq(l.qty)}${l.note ? `<br><span class="ps">${esc(l.note)}</span>` : ""}</span></div>`).join("")}
     <input class="in sm" id="qrr-${esc(r.id)}" placeholder="Lý do từ chối (không bắt buộc), vd Hết món">
     <div class="row"><button class="btn danger" data-act="qrReject" data-id="${esc(r.id)}">Từ chối</button><span class="grow"></span><button class="btn pri" data-act="qrAccept" data-id="${esc(r.id)}">Xác nhận &amp; gửi bếp/bar</button></div></div>`).join("")}</div></div>`);
 }
 ACT.qrOpen = () => qrOpen();
 ACT.qrAccept = async b => {
-  if (await run(() => api("POST", `/api/qreq/${b.dataset.id}/accept`), "Đã xác nhận, phiếu đã gửi xuống bếp/bar")) { closeSheet(); await qrPoll(); if (S.view === "dine" || S.view === "kds") { await dineLoad(true); render(); } }
+  const pr = (S.qreqs.find(x => x.id === b.dataset.id) || {}).kind === "pay";
+  if (await run(() => api("POST", `/api/qreq/${b.dataset.id}/accept`), pr ? "Đã báo cho khách biết nhân viên đang đến" : "Đã xác nhận, phiếu đã gửi xuống bếp/bar")) { closeSheet(); await qrPoll(); if (S.view === "dine" || S.view === "kds") { await dineLoad(true); render(); } }
+};
+ACT.qrPayOpen = async b => {
+  const r = S.qreqs.find(x => x.id === b.dataset.id); if (!r) return;
+  if (!(await run(() => api("POST", `/api/qreq/${r.id}/accept`)))) return;
+  closeSheet(); await qrPoll(); await dineLoad(true);
+  const bill = S.dine.bills.find(x => x.tableId === r.tableId);
+  S.dBill = bill ? bill.id : ""; S.dTab = "bill"; go("dine");
 };
 ACT.qrReject = async b => {
   const el = document.getElementById("qrr-" + b.dataset.id);
