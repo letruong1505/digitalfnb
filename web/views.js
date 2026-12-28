@@ -140,7 +140,7 @@ VIEWS.products = function () {
     const e = expInfo(p); if (e.expired > 0) exp++; else if (e.level) near++;
   }
   const F = S.pFilter;
-  const stat = (k, t, v, cls) => `<button class="stat ${cls || ""}" data-act="pFilter" data-v="${k}" aria-pressed="${F === k}"><div class="k">${t}</div><div class="v">${v}</div></button>`;
+  const stat = (k, t, v, cls) => `<button class="stat ${(v && cls) || ""}" data-act="pFilter" data-v="${k}" aria-pressed="${F === k}"><div class="k">${t}</div><div class="v">${v}</div></button>`;
   const gs = groups();
   let items = all.filter(p => (!S.pGroup || p.group === S.pGroup) && prodMatch(p, S.pQ) && (
     F === "all" ? !p.hidden : F === "low" ? !p.isCombo && !p.hidden && p.stock > 0 && p.stock <= (p.min || 0) : F === "out" ? !p.isCombo && !p.hidden && p.stock <= 0 :
