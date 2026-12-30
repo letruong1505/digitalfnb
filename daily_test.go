@@ -27,7 +27,7 @@ func TestDailyDish(t *testing.T) {
 	// lưu lại món không làm mất ngày bật
 	p.Name = "Dê tái chanh"
 	p2, _ := db.SaveProduct(ProductReq{Product: *p}, owner)
-	if p2.DayOn != today() { t.Fatal("mất DayOn") }
+	if p2.DayOn != bizDay() { t.Fatal("mất DayOn") }
 	// sang ngày mới: tự tắt
 	db.Do(func(s *State, tx *Tx) error { s.Products[dish.ID].DayOn = "2000-01-01"; return nil })
 	off := false
