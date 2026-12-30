@@ -56,7 +56,7 @@ button{cursor:pointer}
 .shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100vh}
 .side{background:var(--green);color:var(--green-ink);display:flex;flex-direction:column;padding:14px 10px;gap:2px;overflow-y:auto}
 .brand{padding:4px 10px 14px;border-bottom:1px solid color-mix(in srgb,var(--green-ink) 20%,transparent);margin-bottom:8px}
-.brand small{display:block;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;font-weight:700}
+.brand small{display:block;font-size:12px;opacity:.8;font-weight:600}
 .brand b{display:block;font-size:17px;font-weight:800;text-transform:uppercase;line-height:1.2;letter-spacing:.01em}
 .brand span{font-size:12px;opacity:.8}
 .nav{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;font-weight:600;font-size:14px;text-align:left;opacity:.86;position:relative}
@@ -110,7 +110,7 @@ h3{font-size:14.5px;margin:0;font-weight:700}
 .btn[data-armed]{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
 .btn svg{width:17px;height:17px}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.field>label,.lbl{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.field>label,.lbl{font-size:13px;font-weight:600;color:var(--muted)}
 .field .hint{font-size:12px;color:var(--muted)}
 .in{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:8px 11px;min-height:40px;width:100%;min-width:0}
 .in:focus{border-color:var(--green);outline:none;box-shadow:0 0 0 3px var(--green-soft)}
@@ -157,7 +157,7 @@ select.in{padding-right:28px}
 /* ---- bảng ---- */
 .tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;font-weight:700;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--sunk);position:sticky;top:0}
+th{font-size:12.5px;color:var(--muted);text-align:left;font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--sunk);position:sticky;top:0}
 td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}
 tr.click{cursor:pointer}
@@ -317,7 +317,7 @@ button.stat[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 
 .login{min-height:100vh;display:grid;place-items:center;background:var(--green);padding:20px}
 .login .box{background:var(--surface);border-radius:18px;padding:26px 24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .login .sign{text-align:center}
-.login .sign small{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.login .sign small{font-size:13px;font-weight:600;color:var(--muted)}
 .login .sign b{display:block;font-size:24px;font-weight:800;text-transform:uppercase;color:var(--green-text)}
 .dots{display:flex;justify-content:center;gap:12px;height:20px}
 .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}
@@ -443,3 +443,126 @@ tr.hit td{background:var(--green-soft)}
 .dyr .dyn { flex: 1 1 140px; min-width: 120px; display: flex; flex-direction: column; }
 .dyr .dy-p { width: 104px; } .dyr .dy-q { width: 64px; }
 .dyl { border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); padding: 4px 0; }
+
+/* ===== Hoàn thiện giao diện theo TASTE + Impeccable (chỉ hình thức) =====
+   Nhãn và tiêu đề cột viết thường như câu; số liệu không bị cắt giữa số và "đ";
+   thanh cuộn của menu trái mảnh, cùng tông xanh; bàn có khách nổi bật hơn; chuyển động ease-out ngắn. */
+:root{--ease:cubic-bezier(.25,1,.5,1)}
+.stat .v{white-space:nowrap;overflow-wrap:normal;font-size:clamp(16px,1.5vw,21px)}
+.stat{transition:border-color .16s var(--ease),box-shadow .16s var(--ease)}
+.stat:hover{border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+td{font-variant-numeric:tabular-nums}
+tbody tr{transition:background-color .12s var(--ease)}
+tbody tr:hover{background:color-mix(in srgb,var(--green) 5%,var(--surface))}
+.tile{transition:transform .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease)}
+.tile:hover{box-shadow:0 4px 14px rgba(16,40,26,.08)}
+h1,h2,h3{text-wrap:balance}
+.side{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+.side::-webkit-scrollbar{width:6px}
+.side::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:6px}
+.side::-webkit-scrollbar-track{background:transparent}
+.tbls .tbl{transition:border-color .16s var(--ease),box-shadow .16s var(--ease),transform .16s var(--ease)}
+.tbls .tbl:hover{border-color:var(--green);box-shadow:0 4px 14px rgba(16,40,26,.08)}
+.tbls .tbl.busy{box-shadow:inset 0 0 0 1px var(--amber)}
+.tbls .tbl.busy > .num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:899px){.pos .shelf{padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}}
+
+/* ===================== LÀM MỚI GIAO DIỆN 1.1 (TASTE + Impeccable, mạnh tay) =====================
+   Ý tưởng: "quán ăn buổi tối" — thanh bên màu than ấm như bảng thực đơn, màu chính đỏ gạch như lửa bếp,
+   nền kem ấm, bàn có khách màu nghệ. Chỉ đổi hình thức (CSS), không đổi chức năng. Chế độ tối giữ bảng màu cũ. */
+@media (prefers-color-scheme:light){:root{
+  --bg:#F6F1EA; --surface:#FFFFFF; --sunk:#EFE7DC; --ink:#241C17; --muted:#6E6259; --line:#E2D7C9;
+  --green:#B5431D; --green-2:#943515; --green-soft:#FBE3D6; --green-text:#A13A17;
+  --tag:#F2B632; --tag-ink:#2E1D00;
+  --amber:#9A5B00; --amber-soft:#FDEBC4;
+  --side-bg:#221C18; --side-ink:#F3EAE1; --side-mut:#B7A99C; --side-line:#3A302A;
+  --shadow:0 1px 2px rgba(50,25,10,.06),0 6px 20px rgba(50,25,10,.07);
+  --r:12px;
+}}
+@media (prefers-color-scheme:dark){:root{--side-bg:#121A16;--side-ink:#E3EBE5;--side-mut:#92A398;--side-line:#29352E}}
+
+/* Thanh bên màu than, mục đang chọn là thẻ đỏ gạch */
+.shell{grid-template-columns:220px minmax(0,1fr)}
+.side{background:var(--side-bg);color:var(--side-ink);padding:18px 12px;gap:3px}
+.brand{border-bottom:1px solid var(--side-line);padding:2px 10px 16px;margin-bottom:10px}
+.brand small{color:var(--tag);opacity:1;font-weight:700}
+.brand b{font-size:21px;text-transform:none;letter-spacing:-.01em;color:#fff;margin-top:4px}
+.brand span{color:var(--side-mut);opacity:1}
+.nav{opacity:1;color:var(--side-ink);padding:10px 12px;border-radius:10px;font-weight:600;font-size:14px}
+.nav svg{color:var(--side-mut)}
+.nav:hover{background:rgba(255,255,255,.07)}
+.nav[aria-current="page"]{background:var(--green);color:#fff;box-shadow:0 4px 14px rgba(181,67,29,.35)}
+.nav[aria-current="page"] svg{color:var(--tag)}
+.navsep{background:var(--side-line)}
+.side .me{opacity:1;color:var(--side-mut);border-top:1px solid var(--side-line);margin-top:auto;padding-top:14px}
+.side{scrollbar-color:rgba(255,255,255,.2) transparent}
+
+/* Đầu trang, nút, số liệu, bảng */
+.page{padding:24px 26px 48px}
+.head{margin-bottom:20px;gap:8px}
+.head h1{font-size:28px;letter-spacing:-.02em}
+.btn{border-radius:10px;border-color:var(--line);font-weight:600}
+.btn:hover{border-color:var(--green);color:var(--green-text)}
+.btn.pri{box-shadow:0 4px 12px rgba(181,67,29,.25)}
+.btn.pri:hover{color:#fff}
+.stats{gap:12px;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.stat{border:0;border-radius:14px;padding:14px 16px 16px;box-shadow:var(--shadow)}
+.stat .k{font-size:13px;display:flex;align-items:center;gap:6px}
+.stat .v{font-size:clamp(17px,1.55vw,26px);font-weight:800;letter-spacing:-.02em;margin-top:6px;color:var(--ink)}
+.stat.warn .v,.stat.bad .v,.stat.good .v{color:var(--ink)}
+.stat.warn .k::before,.stat.bad .k::before,.stat.good .k::before{content:"";width:8px;height:8px;border-radius:50%;flex:none}
+.stat.warn .k::before{background:#D99A00}.stat.bad .k::before{background:var(--red)}.stat.good .k::before{background:#2E7D4F}
+.stat.main{background:var(--green);color:#fff}.stat.main .v{color:#fff}
+button.stat[aria-pressed="true"]{box-shadow:0 0 0 2px var(--green),var(--shadow)}
+.tbl:not(.busy):not(button){border:0;border-radius:14px;box-shadow:var(--shadow)}
+th{background:var(--surface);border-bottom:2px solid var(--line);padding:12px 16px;font-size:13px}
+td{padding:13px 16px}
+.pn{font-size:15px}
+.in{border-radius:10px;min-height:44px;border-color:var(--line)}
+.search>.in{padding-left:40px;box-shadow:var(--shadow);border-color:transparent}
+.chip{padding:6px 12px;border-color:var(--line)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* Sơ đồ bàn: bàn to, số bàn lớn, bàn trống nét đứt, bàn có khách màu nghệ có tổng tiền nổi */
+.tbls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tbls .tbl{min-height:118px;border-radius:16px;padding:14px 16px;border:1.5px dashed var(--line);background:var(--surface);box-shadow:none}
+.tbls .tbl > b{font-size:22px;letter-spacing:-.01em}
+.tbls .tbl .ps b{font-size:inherit}
+.tbls .tbl:hover{border-style:solid;border-color:var(--green);box-shadow:var(--shadow)}
+.tbls .tbl.busy{border:0;background:var(--amber-soft);box-shadow:inset 0 0 0 2px #E9B949,var(--shadow)}
+.tbls .tbl.busy > .num{font-size:18px;font-weight:800;color:#7A4300;font-variant-numeric:tabular-nums}
+
+/* Gọi món: thẻ món to, phiếu bên phải như tờ hóa đơn */
+.dmenu{padding:20px 22px}
+.dgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.dm{border:0;border-radius:14px;padding:14px;min-height:96px;box-shadow:var(--shadow);font-weight:600}
+.dm:hover{box-shadow:0 0 0 2px var(--green),var(--shadow)}
+.dbill{background:#FFFDF8;border-left:1px solid var(--line)}
+.dhead{padding:16px 18px;background:var(--surface)}
+.dl{padding:12px 18px;border-bottom:1px dashed var(--line)}
+.dl.sent{background:#F1F7EC}
+.dfoot{padding:16px 18px 18px;border-top:0;background:var(--surface);box-shadow:0 -6px 20px rgba(50,25,10,.06)}
+
+/* Bán nhanh (giống Digital Shop) */
+.tiles{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.tile{border:0;border-radius:14px;padding:14px;min-height:126px;gap:10px;box-shadow:var(--shadow)}
+.tile:hover{box-shadow:0 0 0 2px var(--green),var(--shadow)}
+.tile .nm{font-size:15px;font-weight:700}
+.tile .tag{font-size:17px;padding:3px 12px 3px 19px}
+.cart{background:#FFFDF8}
+.pay{border-top:0;background:var(--surface);box-shadow:0 -6px 20px rgba(50,25,10,.06);padding:16px 18px 18px;gap:12px}
+.due{font-size:38px;color:var(--green-text)}
+
+/* Điện thoại */
+@media (max-width:899px){
+  .page{padding:14px max(14px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  .head h1{font-size:23px}
+  .mtop{background:var(--side-bg);color:#fff}
+  .mtop b{text-transform:none;font-size:18px}
+  .bottom button[aria-current="page"]{background:var(--green);color:#fff}
+  .tbls{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+  .tbls .tbl{min-height:104px}
+  .dmenu{padding:12px 14px}
+  .dgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .dm{min-height:84px;padding:12px}
+}
