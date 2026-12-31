@@ -972,6 +972,7 @@ func (s *Server) routes() {
 			ns.Loyalty = o.Loyalty
 			ns.Campaigns = o.Campaigns
 			ns.UpdateOff = o.UpdateOff
+			ns.ShopKind, ns.OptGroups, ns.CupPayLater, ns.LabelOn, ns.LabelPrinter, ns.LabelSize, ns.LabelLang, ns.CallVoice = o.ShopKind, o.OptGroups, o.CupPayLater, o.LabelOn, o.LabelPrinter, o.LabelSize, o.LabelLang, o.CallVoice
 			st.Settings = ns
 			t.put("settings", "", st.Settings)
 			return nil
@@ -1110,6 +1111,7 @@ func (s *Server) routes() {
 	s.payFeedRoutes(m)
 	s.printRoutes(m)
 	s.dineRoutes(m)
+	s.drinkRoutes(m)
 	s.resvRoutes(m)
 	s.qrRoutes(m)
 	s.presRoutes(m)

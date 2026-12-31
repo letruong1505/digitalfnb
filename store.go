@@ -67,6 +67,7 @@ type Product struct {
 	Daily      bool        `json:"daily,omitempty"`      // món bán theo ngày (thỉnh thoảng mới có): mặc định ẩn, chủ quán bật trong "Món hôm nay"
 	DayHide    bool        `json:"dayHide,omitempty"`    // món theo ngày đã ẩn khỏi danh mục đặc sản (không mất, hiện lại được)
 	DayOn      string      `json:"dayOn,omitempty"`      // ngày (yyyy-mm-dd) món theo ngày đang được bán; sang ngày khác tự tắt
+	Opts       []string    `json:"opts,omitempty"`       // nhóm tùy chọn áp cho món (size, đường, đá, topping…): mã nhóm trong Cài đặt → Quán đồ uống
 	Img        int64       `json:"img,omitempty"`        // >0: có ảnh (thời điểm đổi ảnh, dùng để làm mới bộ nhớ đệm)
 	Created    int64       `json:"created"`
 	Updated    int64       `json:"updated"`
@@ -101,6 +102,8 @@ type Line struct {
 	PromoName string  `json:"promoName,omitempty"` // chương trình / chiến dịch giá đã áp cho dòng này
 	PromoDisc float64 `json:"promoDisc,omitempty"` // tổng tiền giảm của dòng (đã nằm trong giảm giá hóa đơn)
 	Note      string  `json:"note,omitempty"`      // ghi chú món (ít cay, không hành…)
+	Opts      string      `json:"opts,omitempty"` // tùy chọn đã chọn (vd "L · 50% đường · Trân châu"), chỉ để hiển thị/in
+	Mix       []ComboItem `json:"mix,omitempty"`  // nguyên liệu cộng/trừ thêm cho 1 đơn vị do tùy chọn (size, topping); chỉ máy chủ tự tính
 }
 
 type Invoice struct {
@@ -283,6 +286,15 @@ type Settings struct {
 	WifiName       string     `json:"wifiName"` // in trên mã QR bàn để khách kết nối wifi
 	WifiPass       string     `json:"wifiPass"`
 	QRNoPromo      bool       `json:"qrNoPromo,omitempty"` // tắt dòng giới thiệu Nam Linh trên trang gọi món của khách
+	// Quán đồ uống (cà phê, trà sữa, nước ép, mang đi)
+	ShopKind   string     `json:"shopKind,omitempty"`   // "" = nhà hàng / quán nhậu; "drink" = quán đồ uống (quầy order, số thứ tự, tem ly)
+	OptGroups  []OptGroup `json:"optGroups,omitempty"`  // nhóm tùy chọn: size, đường, đá, topping…
+	CupPayLater bool      `json:"cupPayLater,omitempty"` // quầy order cho phép gửi pha chế trước, thu tiền sau
+	LabelOn    bool       `json:"labelOn,omitempty"`    // in tem dán ly khi khách thanh toán ở quầy
+	LabelPrinter string   `json:"labelPrinter,omitempty"` // máy in tem (tên máy in Windows)
+	LabelSize  string     `json:"labelSize,omitempty"`  // "50x30" | "40x30"
+	LabelLang  string     `json:"labelLang,omitempty"`  // "tspl" (máy in tem Xprinter, Gprinter…) | "escpos"
+	CallVoice  bool       `json:"callVoice,omitempty"`  // màn hình gọi số đọc to "Mời số … nhận đồ"
 }
 
 type State struct {
@@ -304,6 +316,7 @@ type State struct {
 	Areas       map[string]*Area       `json:"areas"`
 	Tables      map[string]*Table      `json:"tables"`
 	Bills       map[string]*Bill       `json:"bills"`
+	Cups        map[string]*CupOrder   `json:"cups"` // phiếu pha chế có số thứ tự (quán đồ uống)
 	Users       map[string]*User       `json:"users"`
 	InInvs      map[string]*InInvoice  `json:"inInvoices"`
 	InMap       map[string]*InMap      `json:"inMap"`
@@ -315,7 +328,7 @@ func newState() *State {
 	return &State{
 		Products: map[string]*Product{}, Customers: map[string]*Party{}, Suppliers: map[string]*Party{},
 		Invoices: map[string]*Invoice{}, Receipts: map[string]*Receipt{}, Counts: map[string]*Count{},
-		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Resvs: map[string]*Resv{}, QReqs: map[string]*QReq{}, Areas: map[string]*Area{}, Tables: map[string]*Table{}, Bills: map[string]*Bill{}, Users: map[string]*User{},
+		Cash: map[string]*CashEntry{}, Returns: map[string]*CustReturn{}, PtsLog: map[string]*PtsEntry{}, SuppReturns: map[string]*SuppReturn{}, Closings: map[string]*Closing{}, Images: map[string]*PImg{}, Orders: map[string]*Order{}, Resvs: map[string]*Resv{}, QReqs: map[string]*QReq{}, Areas: map[string]*Area{}, Tables: map[string]*Table{}, Bills: map[string]*Bill{}, Cups: map[string]*CupOrder{}, Users: map[string]*User{},
 		InInvs: map[string]*InInvoice{}, InMap: map[string]*InMap{},
 		Counters: map[string]int{},
 		Settings: Settings{Paper: "80", ExpWarn: 30, ExpDanger: 7, MinMargin: 10, Footer: "Cảm ơn quý khách, hẹn gặp lại!", BlockExpired: true, SellNegative: true,
@@ -377,6 +390,9 @@ func (s *State) fill() {
 	}
 	if s.Bills == nil {
 		s.Bills = map[string]*Bill{}
+	}
+	if s.Cups == nil {
+		s.Cups = map[string]*CupOrder{}
 	}
 	if s.Users == nil {
 		s.Users = map[string]*User{}
@@ -519,6 +535,8 @@ func (db *DB) apply(r rec) {
 		applyMap(s.Tables, r)
 	case "bill":
 		applyMap(s.Bills, r)
+	case "cup":
+		applyMap(s.Cups, r)
 	case "user":
 		applyMap(s.Users, r)
 	case "inInvoice":

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1612">
+<title>Gọi số · Digital FnB</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* Màn hình gọi số quay về phía khách: số đang pha bên trái, số mời nhận lớn bên phải, đọc to khi có số mới */
+:root{--g-bg:#1C1612;--g-panel:#2A211B;--g-ink:#FBF4EC;--g-muted:#BCAA9A;--g-hot:#F2B632;--g-hot-ink:#2E1D00;--g-line:#3D3129;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--g-bg);color:var(--g-ink);font-family:var(--f-body);overflow:hidden}
+.gs{height:100vh;display:flex;flex-direction:column;gap:16px;padding:max(18px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));box-sizing:border-box}
+.top{display:flex;align-items:baseline;gap:16px}
+.top b{flex:1;font-size:clamp(20px,3vw,36px);font-weight:800;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top span{color:var(--g-muted);font-size:clamp(16px,1.8vw,24px);font-variant-numeric:tabular-nums}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px}
+@media (max-aspect-ratio:1/1){.cols{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}
+.col{background:var(--g-panel);border-radius:20px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden}
+.col h2{margin:0;font-size:clamp(16px,1.8vw,24px);color:var(--g-muted);text-transform:uppercase;letter-spacing:.1em;font-weight:800}
+.nums{display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start}
+.mk{font-size:clamp(28px,4vw,54px);font-weight:800;font-variant-numeric:tabular-nums;min-width:2.2em;text-align:center;padding:4px 10px;border:2px solid var(--g-line);border-radius:14px;color:var(--g-ink)}
+.ready .nums{gap:14px}
+.rd{background:var(--g-hot);color:var(--g-hot-ink);font-size:clamp(54px,9vw,140px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;border-radius:20px;padding:14px 26px;min-width:1.9em;text-align:center}
+.rd small{display:block;font-size:.18em;font-weight:700;letter-spacing:.02em;margin-top:4px}
+.rd.new{animation:pop 1s ease 3}
+@keyframes pop{50%{transform:scale(1.08);box-shadow:0 0 0 12px rgba(242,182,50,.25)}}
+.rd.old{background:transparent;color:var(--g-hot);border:3px solid var(--g-hot);font-size:clamp(34px,5vw,76px)}
+.empty{color:var(--g-muted);font-size:clamp(16px,2vw,26px)}
+.foot{color:var(--g-muted);font-size:clamp(12px,1.2vw,16px);display:flex;gap:12px;align-items:center}
+.foot button{background:transparent;color:inherit;border:1px solid var(--g-line);border-radius:10px;padding:6px 12px;font:inherit}
+.err{flex:1;display:grid;place-items:center;text-align:center;font-size:clamp(18px,2.4vw,30px);color:var(--g-muted)}
+</style>
+</head>
+<body>
+<div class="gs" id="gs"><div class="err">Đang mở màn hình gọi số…</div></div>
+<script>
+"use strict";
+const K = new URLSearchParams(location.search).get("k") || "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+let seen = null, voiceOn = false, soundOK = false;
+function say(text) {
+  if (!voiceOn || !soundOK || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "vi-VN"; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find(x => /^vi/i.test(x.lang)); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function chime() { try { const c = new (window.AudioContext || window.webkitAudioContext)(); [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = f; g.gain.value = .18; o.start(c.currentTime + i * .22); o.stop(c.currentTime + i * .22 + .2); }); } catch (e) {} }
+async function tick() {
+  let d;
+  try { const r = await fetch("/api/cups/board?k=" + encodeURIComponent(K), { cache: "no-store" }); d = await r.json(); if (!r.ok) throw new Error(d.error || "Lỗi " + r.status); }
+  catch (e) { document.getElementById("gs").innerHTML = `<div class="err">${esc(e.message || "Mất kết nối với máy tính bán hàng")}</div>`; return; }
+  voiceOn = !!d.voice;
+  const now = new Date(), fresh = [];
+  const key = r => r.no + ":" + r.at;
+  if (seen) for (const r of d.ready) if (!seen.has(key(r))) fresh.push(r);
+  seen = new Set(d.ready.map(key));
+  const newest = d.ready.slice(0, 2), older = d.ready.slice(2);
+  document.getElementById("gs").innerHTML = `<div class="top"><b>${esc(d.shop || "Mời quý khách nhận đồ")}</b><span>${pad(now.getHours())}:${pad(now.getMinutes())}</span></div>
+    <div class="cols"><section class="col"><h2>Đang pha chế</h2><div class="nums">${d.making.map(m => `<span class="mk">${m.no}</span>`).join("") || '<span class="empty">—</span>'}</div></section>
+    <section class="col ready"><h2>Mời nhận đồ</h2><div class="nums">${newest.map(r => `<span class="rd ${fresh.some(f => key(f) === key(r)) ? "new" : ""}">${r.no}${r.tag ? `<small>${esc(r.tag)}</small>` : ""}</span>`).join("")}${older.map(r => `<span class="rd old">${r.no}</span>`).join("") || (newest.length ? "" : '<span class="empty">Số của quý khách sẽ hiện ở đây khi đồ uống đã xong.</span>')}</div></section></div>
+    <div class="foot"><span style="flex:1">Digital FnB · Nam Linh</span>${voiceOn && !soundOK ? '<button onclick="soundOK=true;chime();say(\'Đã bật âm thanh gọi số\');tick()">Bấm để bật âm thanh gọi số</button>' : ""}</div>`;
+  for (const r of fresh.reverse()) { chime(); say(`Mời khách số ${r.no} nhận đồ`); }
+}
+document.addEventListener("click", () => { soundOK = true; }, { once: true });
+tick(); setInterval(tick, 2500);
+</script>
+</body>
+</html>

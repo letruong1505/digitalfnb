@@ -122,6 +122,7 @@ type SaleReq struct {
 	Points    int     `json:"points"` // điểm khách muốn dùng để giảm giá
 	BankPart  float64 `json:"bankPart"` // method "mix": phần khách chuyển khoản, phần còn lại trả tiền mặt (thiếu thì ghi nợ)
 	KeepPrice bool    `json:"-"`        // giữ giá đã nhập ở dòng (món thời giá), dùng nội bộ
+	KeepMix   bool    `json:"-"`        // giữ tùy chọn + nguyên liệu thêm của dòng (máy chủ đã tự tính), dùng nội bộ
 	Table     string  `json:"-"`
 	BillID    string  `json:"-"`
 }
@@ -166,7 +167,7 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 			if l.Price < 0 {
 				return uerr("Giá bán không hợp lệ: %s", p.Name)
 			}
-			if !req.KeepPrice && !u.editPrice(&s.Settings) {
+			if !req.KeepPrice && !u.editPrice(&s.Settings) && !(req.KeepMix && (l.Opts != "" || len(l.Mix) > 0)) {
 				l.Price = unitPrice(p, l.Unit, l.Ratio)
 			}
 			base := r3(l.Qty * l.Ratio)
@@ -180,11 +181,22 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 				need[p.ID] += base
 				unitCost = p.Cost * l.Ratio
 			}
+			if !req.KeepMix {
+				l.Mix, l.Opts = nil, ""
+			}
+			for _, m := range l.Mix { // tùy chọn đồ uống: size lớn/nhỏ, topping… cộng/trừ nguyên liệu
+				q := s.Products[m.PID]
+				if q == nil {
+					return uerr("Tùy chọn của \"%s\" có nguyên liệu đã bị xóa khỏi danh mục", p.Name)
+				}
+				need[m.PID] += r3(m.Qty * l.Qty)
+				unitCost += q.Cost * m.Qty
+			}
 			unit := l.Unit
 			if unit == "" {
 				unit = p.Unit
 			}
-			lines = append(lines, Line{PID: p.ID, Code: p.Code, Name: p.Name, Unit: unit, Ratio: l.Ratio, Qty: r3(l.Qty), Price: r0(l.Price), Cost: r0(unitCost), Note: strings.TrimSpace(l.Note)})
+			lines = append(lines, Line{PID: p.ID, Code: p.Code, Name: p.Name, Unit: unit, Ratio: l.Ratio, Qty: r3(l.Qty), Price: r0(l.Price), Cost: r0(unitCost), Note: strings.TrimSpace(l.Note), Opts: l.Opts, Mix: l.Mix})
 			sub += l.Qty * l.Price
 			cost += l.Qty * unitCost
 		}
@@ -326,7 +338,11 @@ func createInvoiceTx(s *State, t *Tx, req SaleReq, u *User) (*Invoice, error) {
 		inv.Code = s.nextCode("HD", 6)
 		for pid, q := range need {
 			p := s.Products[pid]
-			takeStock(p, q, td)
+			if q < 0 { // tùy chọn size nhỏ làm phần trừ âm (hiếm): trả lại kho
+				p.Stock = r3(p.Stock - q)
+			} else {
+				takeStock(p, q, td)
+			}
 			p.Updated = nowMs()
 			t.put("product", p.ID, p)
 		}
@@ -399,6 +415,12 @@ func voidInvoiceTx(s *State, t *Tx, id string, u *User) error {
 				} else {
 					p.Stock = r3(p.Stock + base)
 					t.put("product", p.ID, p)
+				}
+				for _, m := range l.Mix {
+					if q := s.Products[m.PID]; q != nil {
+						q.Stock = r3(q.Stock + m.Qty*l.Qty)
+						t.put("product", q.ID, q)
+					}
 				}
 			}
 			if inv.CustID != "" && inv.DebtAmt != 0 {

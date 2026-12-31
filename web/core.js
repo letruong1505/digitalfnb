@@ -341,7 +341,7 @@ function renderNav() {
     (k === "combos" ? '<div class="navsep"></div>' : "") + `<button class="nav" data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}<span>${t}</span>${navBadge(k)}</button>`).join("");
   const b = $("#bottom");
   if (b) {
-    const main = [["dine", "Bàn"], ["kds", "Bếp/Bar"], ["resv", "Đặt bàn"], ["menu", "Thực đơn"]];
+    const main = S.settings.shopKind === "drink" ? [["counter", "Quầy"], ["bar", "Pha chế"], ["dine", "Bàn"], ["menu", "Thực đơn"]] : [["dine", "Bàn"], ["kds", "Bếp/Bar"], ["resv", "Đặt bàn"], ["menu", "Thực đơn"]];
     const inMain = main.some(m => m[0] === S.view);
     b.innerHTML = main.map(([k, t]) => `<button data-act="go" data-v="${k}" aria-current="${S.view === k ? "page" : "false"}">${icon(k)}${t}${navBadge(k)}</button>`).join("") +
       `<button data-act="moreMenu" aria-current="${inMain ? "false" : "page"}">${icon("more")}Thêm</button>`;
@@ -516,7 +516,7 @@ function fitPage(P, widthMm) {
 function receiptHtml(inv) {
   const st = S.settings, paper = st.paper || "80";
   const cls = paper === "58" ? "rc p58" : paper === "a5" ? "rc a5" : "rc";
-  const lines = (inv.lines || []).map(l => `<tr><td colspan="3">${esc(l.name)}${l.note ? " (" + esc(l.note) + ")" : ""}</td></tr><tr><td>${fq(l.qty)} ${esc(l.unit || "")} x ${fmt(l.price)}</td><td></td><td class="r">${fmt(l.qty * l.price)}</td></tr>${l.promoName ? `<tr><td colspan="2" style="font-size:.92em">KM ${esc(l.promoName)}: giá gốc ${fmt(l.price)}</td><td class="r">-${fmt(l.promoDisc || 0)}</td></tr>` : ""}`).join("");
+  const lines = (inv.lines || []).map(l => `<tr><td colspan="3">${esc(l.name)}${l.opts ? `<br><small>${esc(l.opts)}</small>` : ""}${l.note ? " (" + esc(l.note) + ")" : ""}</td></tr><tr><td>${fq(l.qty)} ${esc(l.unit || "")} x ${fmt(l.price)}</td><td></td><td class="r">${fmt(l.qty * l.price)}</td></tr>${l.promoName ? `<tr><td colspan="2" style="font-size:.92em">KM ${esc(l.promoName)}: giá gốc ${fmt(l.price)}</td><td class="r">-${fmt(l.promoDisc || 0)}</td></tr>` : ""}`).join("");
   let pay = "";
   if (inv.cash) pay += `<tr><td>Tiền mặt</td><td colspan="2" class="r">${fmt(inv.cash)}</td></tr>`;
   if (inv.given && inv.given > inv.total) pay += `<tr><td>Khách đưa</td><td colspan="2" class="r">${fmt(inv.given)}</td></tr><tr><td>Tiền thối</td><td colspan="2" class="r">${fmt(inv.given - inv.total)}</td></tr>`;

@@ -30,6 +30,12 @@ func glyphInit() {
 
 // nativeCols: bề rộng vùng in (điểm) và số ký tự thường mỗi dòng; chừa lề hai bên để không bị cắt chữ.
 func nativeCols(paper string) (dots, cols int) {
+	switch paper {
+	case "L50": // tem 50 mm (203 dpi)
+		return 400, 30
+	case "L40":
+		return 320, 24
+	}
 	if paper == "58" {
 		return 384, 28
 	}

@@ -26,6 +26,7 @@ func countRecon(s *State, want map[string]bool) map[string]*reconRow {
 			if r == nil || t <= r.prevTime { return }
 			if in { r.in += q } else { r.out += q }
 		}
+		for _, m := range l.Mix { bump(m.PID, m.Qty*l.Qty) }
 		if p.IsCombo { for _, it := range p.Items { bump(it.PID, it.Qty*base) }; return }
 		bump(l.PID, base)
 	}

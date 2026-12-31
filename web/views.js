@@ -251,6 +251,7 @@ function renderProductForm() {
     <label class="check" style="align-self:end"><input type="checkbox" data-in="pfw" ${f.weighed ? "checked" : ""}> Món theo thời giá / theo cân (nhập giá lúc gọi)</label></div>
     ${f.station ? "" : `<label class="check"><input type="checkbox" data-in="pfi" ${f.instant ? "checked" : ""}> Món lấy ngay (bia lon, nước đóng chai): gửi là tính đã ra món, nhân viên khỏi bấm "Ra món"</label>`}
     <label class="check"><input type="checkbox" data-in="pfn" ${f.noTrack ? "checked" : ""}> Không theo dõi số lượng còn (món luôn nấu được, khách quét QR không thấy "hết món")</label>`}
+    ${typeof pfOptsHtml === "function" ? pfOptsHtml(f) : ""}
     ${f.ingredient || f.isCombo ? "" : `<label class="check"><input type="checkbox" data-in="pfd" ${f.daily ? "checked" : ""}> Món bán theo ngày (thỉnh thoảng mới có: mặc định ẩn, chủ quán bật trong "Món hôm nay" kèm giá và số lượng)</label>`}
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
     <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
@@ -296,7 +297,7 @@ async function saveProductForm() {
   const f = S.pf;
   const body = {
     id: f.id || "", code: f.code || "", name: f.name, group: f.group || "", unit: f.isCombo ? (f.unit || "combo") : f.unit, barcode: f.barcode || "", location: f.location || "", alias: f.alias || "",
-    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", instant: !f.station && !!f.instant, weighed: !!f.weighed, daily: !!f.daily, noTrack: !!f.noTrack, ingredient: !!f.ingredient,
+    price: parseMoney(f.price), cost: f.isCombo ? 0 : parseMoney(f.cost), min: parseQty(f.min), hidden: !!f.hidden, isCombo: !!f.isCombo, station: f.station || "", instant: !f.station && !!f.instant, weighed: !!f.weighed, daily: !!f.daily, noTrack: !!f.noTrack, ingredient: !!f.ingredient, opts: f.ingredient ? [] : (f.opts || []),
     units: (f.units || []).map(u => ({ name: String(u.name || "").trim(), ratio: parseQty(u.ratio), price: parseMoney(u.price), barcode: String(u.barcode || "").trim() })),
     items: (f.items || []).map(it => ({ pid: it.pid, qty: parseQty(it.qty) })),
   };

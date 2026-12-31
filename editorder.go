@@ -61,6 +61,18 @@ func (db *DB) ReplaceInvoice(oldID string, req SaleReq, u *User) (*Invoice, erro
 		if err := voidInvoiceTx(s, t, oldID, u); err != nil { rollback(); return err }
 		old.Note = strings.TrimSpace(oldCopy.Note + " (sửa đơn bởi " + u.Name + ")")
 		req.CID, req.Offline, req.OrderID = "", false, ""
+		// đồ uống có tùy chọn: giữ tùy chọn + nguyên liệu thêm của dòng cũ cùng món, cùng giá
+		req.KeepMix = true
+		for i := range req.Lines {
+			l := &req.Lines[i]
+			l.Mix, l.Opts = nil, ""
+			for _, ol := range oldCopy.Lines {
+				if ol.PID == l.PID && ol.Price == l.Price && ol.Note == l.Note && len(ol.Mix)+len(ol.Opts) > 0 {
+					l.Mix, l.Opts = ol.Mix, ol.Opts
+					break
+				}
+			}
+		}
 		inv, err := createInvoiceTx(s, t, req, u)
 		if err != nil { rollback(); return err }
 		inv.Time = old.Time
