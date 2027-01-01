@@ -67,6 +67,9 @@ jobs:
           put() { npx --yes wrangler@4 r2 object put "$R2_BUCKET/$R2_DIR/$1" --file "rel/$1" --content-type "$2" --remote; }
           put "DigitalFnB-$VER.exe" application/octet-stream
           put "DigitalFnB-CaiDat-$VER.exe" application/octet-stream
+          # bản cài tên cố định cho website: luôn là bản mới nhất, không để trình duyệt/Cloudflare giữ bản cũ
+          cp "rel/DigitalFnB-CaiDat-$VER.exe" "rel/DigitalFnB-CaiDat.exe"
+          npx --yes wrangler@4 r2 object put "$R2_BUCKET/$R2_DIR/DigitalFnB-CaiDat.exe" --file "rel/DigitalFnB-CaiDat.exe" --content-type application/octet-stream --cache-control "no-cache" --remote
           curl -fsSI "$PUBLIC_BASE/$R2_DIR/DigitalFnB-$VER.exe" | head -1
           put latest-fnb.json application/json
       - name: Kiểm tra công khai
