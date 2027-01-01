@@ -405,8 +405,12 @@ async function enterApp() {
 function showSetup() {
   $("#app").innerHTML = `<div class="login"><form class="box" id="setupForm" autocomplete="off">
     <div class="sign"><small>Bắt đầu dùng</small><b>Digital FnB</b></div>
-    <p class="muted" style="margin:0;font-size:14px">Đặt tên cửa hàng và mã PIN của chủ tiệm. Mã PIN dùng để đăng nhập trên máy này và trên điện thoại.</p>
-    <div class="field"><label for="su-shop">Tên cửa hàng</label><input id="su-shop" class="in" required placeholder="vd Tạp hóa Nam Linh"></div>
+    <p class="muted" style="margin:0;font-size:14px">Chọn kiểu quán, đặt tên cửa hàng và mã PIN của chủ tiệm. Mã PIN dùng để đăng nhập trên máy này và trên điện thoại.</p>
+    <div class="field"><label>Kiểu quán</label><div class="kindpick" role="radiogroup" aria-label="Kiểu quán">
+      <label class="kind"><input type="radio" name="su-kind" value="" required><span class="kic">${icon("dine")}</span><b>Nhà hàng / Quán ăn</b><small>Sơ đồ bàn, gọi món theo bàn, phiếu bếp/bar, tách bill</small></label>
+      <label class="kind"><input type="radio" name="su-kind" value="drink" required><span class="kic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1.4 12.2a1 1 0 0 1-1 .8H8.4a1 1 0 0 1-1-.8z"/><path d="M5 8h14M9 4l1 4M14 3l-1 5"/></svg></span><b>Coffee / Đồ uống</b><small>Quầy order, size, đường, đá, topping, số thứ tự, tem ly</small></label></div>
+      <span class="hint">Đổi lại được sau trong mục Quán đồ uống.</span></div>
+    <div class="field"><label for="su-shop">Tên cửa hàng</label><input id="su-shop" class="in" required placeholder="vd Quán Nam Linh"></div>
     <div class="field"><label for="su-name">Tên chủ cửa hàng</label><input id="su-name" class="in" required placeholder="vd Anh Linh"></div>
     <div class="grid2"><div class="field"><label for="su-pin">Mã PIN (4–8 số)</label><input id="su-pin" class="in num" inputmode="numeric" type="password" required minlength="4" maxlength="8" pattern="[0-9]{4,8}"></div>
     <div class="field"><label for="su-pin2">Nhập lại PIN</label><input id="su-pin2" class="in num" inputmode="numeric" type="password" required minlength="4" maxlength="8"></div></div>
@@ -416,9 +420,10 @@ function showSetup() {
   $("#setupForm").addEventListener("submit", async e => {
     e.preventDefault();
     if ($("#su-pin").value !== $("#su-pin2").value) return toast("Hai lần nhập PIN không giống nhau", true);
+    if (!document.querySelector('input[name="su-kind"]:checked')) return toast("Chọn kiểu quán: Nhà hàng / Quán ăn hoặc Coffee / Đồ uống", true);
     if (!$("#su-terms").checked) return toast("Cần đồng ý Điều khoản sử dụng để bắt đầu", true);
-    const r = await run(() => api("POST", "/api/setup", { shopName: $("#su-shop").value, ownerName: $("#su-name").value, pin: $("#su-pin").value, acceptTerms: true }, { noAuth: true }));
-    if (r) { await enterApp(); toast("Chào mừng! Bắt đầu bằng mục Nhập từ Excel (lấy dữ liệu KiotViet/MISA) hoặc Hàng hóa"); }
+    const r = await run(() => api("POST", "/api/setup", { shopName: $("#su-shop").value, ownerName: $("#su-name").value, pin: $("#su-pin").value, shopKind: (document.querySelector('input[name="su-kind"]:checked') || {}).value || "", acceptTerms: true }, { noAuth: true }));
+    if (r) { await enterApp(); toast(S.settings.shopKind === "drink" ? "Chào mừng! Bắt đầu bằng mục Thực đơn: thêm đồ uống và công thức, size, đường, đá, topping đã có sẵn mẫu" : "Chào mừng! Bắt đầu bằng mục Nhập từ Excel (lấy dữ liệu KiotViet/MISA) hoặc Hàng hóa"); }
   });
 }
 const TOUCH = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);

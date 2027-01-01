@@ -221,3 +221,11 @@ func TestLabelData(t *testing.T) {
 		t.Fatal("lệnh ESC/POS sai")
 	}
 }
+
+func TestSetupDrink(t *testing.T) {
+	var s Settings
+	setupDrink(&s)
+	if s.ShopKind != "drink" || len(s.OptGroups) != 4 || s.DisplayKey == "" || s.Stations[0].ID != "bar" {
+		t.Fatalf("%+v", s)
+	}
+}

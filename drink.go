@@ -90,6 +90,19 @@ func defaultOptGroups() []OptGroup {
 	}
 }
 
+// setupDrink: khách chọn "Coffee / Đồ uống" ở màn hình bắt đầu dùng.
+func setupDrink(st *Settings) {
+	st.ShopKind = "drink"
+	if len(st.OptGroups) == 0 {
+		st.OptGroups = defaultOptGroups()
+	}
+	st.Stations = []Station{{ID: "bar", Name: "Quầy pha chế", Paper: "80"}, {ID: "bep", Name: "Bếp (đồ ăn nhẹ)", Paper: "80"}}
+	st.LabelSize, st.LabelLang, st.CallVoice = "50x30", "tspl", true
+	if st.DisplayKey == "" {
+		st.DisplayKey = randHex(6)
+	}
+}
+
 func optGroupOf(set *Settings, id string) *OptGroup {
 	for i := range set.OptGroups {
 		if set.OptGroups[i].ID == id {

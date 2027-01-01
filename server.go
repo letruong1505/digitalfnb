@@ -239,6 +239,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/setup", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ShopName, OwnerName, Pin string
+			ShopKind                string // "" nhà hàng / quán ăn · "drink" coffee / đồ uống
 			AcceptTerms             bool
 		}
 		if err := readJSON(r, &req); err != nil { failErr(w, err); return }
@@ -253,6 +254,7 @@ func (s *Server) routes() {
 			st.Users[u.ID] = u
 			t.put("user", u.ID, u)
 			st.Settings.ShopName = strings.TrimSpace(req.ShopName)
+			if req.ShopKind == "drink" { setupDrink(&st.Settings) }
 			st.Settings.TermsVersion, st.Settings.TermsAt, st.Settings.TermsBy = TermsVersion, nowMs(), u.Name
 			t.put("settings", "", st.Settings)
 			uid = u.ID

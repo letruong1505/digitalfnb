@@ -235,7 +235,7 @@ function dcRender() {
   const d = S.dc, ings = [...S.products.values()].filter(p => p.ingredient || (!p.isCombo && !p.hidden)).sort((a, b) => a.name.localeCompare(b.name, "vi"));
   $("#main").innerHTML = `<div class="page"><h1>Quán đồ uống</h1>
     <div class="card stack"><h2>Kiểu quán</h2>
-      <div class="seg" role="group"><button data-act="dcKind" data-v="" aria-pressed="${!d.shopKind}">Nhà hàng / quán nhậu</button><button data-act="dcKind" data-v="drink" aria-pressed="${d.shopKind === "drink"}">Quán đồ uống (cà phê, trà sữa, nước ép)</button></div>
+      <div class="seg" role="group"><button data-act="dcKind" data-v="" aria-pressed="${!d.shopKind}">Nhà hàng / Quán ăn</button><button data-act="dcKind" data-v="drink" aria-pressed="${d.shopKind === "drink"}">Coffee / Đồ uống</button></div>
       <div class="ps">${d.shopKind === "drink" ? "Màn hình chính là Quầy order: khách gọi và trả tiền ở quầy, nhận số thứ tự, quầy bar pha theo phiếu rồi gọi số. Sơ đồ bàn vẫn dùng được nếu quán có phục vụ tại bàn." : "Màn hình chính là Sơ đồ bàn: gọi món theo bàn, gửi bếp/bar, thanh toán khi khách về."}</div>
       <label class="check"><input type="checkbox" data-dc="cupPayLater" ${d.cupPayLater ? "checked" : ""}> Cho phép gửi pha chế trước, thu tiền sau (khách ngồi lại, trả khi về)</label>
       <label class="check"><input type="checkbox" data-dc="callVoice" ${d.callVoice ? "checked" : ""}> Màn hình gọi số đọc to "Mời số … nhận đồ"</label></div>
@@ -247,7 +247,7 @@ function dcRender() {
           <input class="in sm r num" data-dci="${gi}:${ii}" data-f="scale" inputmode="decimal" value="${it.scale ? String(it.scale).replace(".", ",") : ""}" placeholder="—">
           <span class="row" style="gap:4px"><select class="in sm" data-dcu="${gi}:${ii}" data-f="pid"><option value="">—</option>${ings.map(p => `<option value="${esc(p.id)}" ${(it.use || [])[0] && it.use[0].pid === p.id ? "selected" : ""}>${esc(p.name)} (${esc(p.unit)})</option>`).join("")}</select><input class="in sm r num" style="width:64px" data-dcu="${gi}:${ii}" data-f="qty" inputmode="decimal" value="${(it.use || [])[0] ? fq(it.use[0].qty) : ""}" placeholder="SL"></span>
           <span>${g.multi ? "" : `<input type="radio" name="dcdef${gi}" data-dcd="${gi}:${ii}" ${it.def ? "checked" : ""} aria-label="Mặc định">`}</span><button class="x" data-act="dcItemRm" data-i="${gi}:${ii}" aria-label="Bỏ">×</button></div>`).join("")}</div>
-        <div><button class="btn sm" data-act="dcItemAdd" data-i="${gi}">+ Thêm lựa chọn</button></div></fieldset>`).join("") || `<div class="empty">Chưa có nhóm nào. Chọn kiểu Quán đồ uống rồi bấm Lưu để có sẵn Size, Đường, Đá, Topping mẫu.</div>`}</div>
+        <div><button class="btn sm" data-act="dcItemAdd" data-i="${gi}">+ Thêm lựa chọn</button></div></fieldset>`).join("") || `<div class="empty">Chưa có nhóm nào. Chọn kiểu Coffee / Đồ uống rồi bấm Lưu để có sẵn Size, Đường, Đá, Topping mẫu.</div>`}</div>
     <div class="card stack" style="margin-top:14px"><h2>Tem dán ly</h2>
       <label class="check"><input type="checkbox" data-dc="labelOn" ${d.labelOn ? "checked" : ""}> Tự in tem cho từng ly khi khách thanh toán ở quầy</label>
       <div class="grid3"><div class="field"><label for="dcPrn">Máy in tem</label><select id="dcPrn" class="in" data-dcs="labelPrinter"><option value="">Chưa chọn</option>${d.labelPrinter ? `<option selected>${esc(d.labelPrinter)}</option>` : ""}</select><span class="hint" id="dcPrnHint"></span></div>

@@ -608,3 +608,13 @@ td{padding:13px 16px}
 .tem{background:#fff;color:#000;border:1px dashed #999;border-radius:6px;padding:6px 8px;font:12px/1.35 ui-monospace,Consolas,monospace;box-shadow:var(--shadow)}
 .tem .tr{display:flex;justify-content:space-between;gap:6px}
 .tem .tn{font-weight:800;font-size:15px;margin:2px 0}
+.kindpick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kind{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:14px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;background:var(--surface)}
+.kind input{position:absolute;opacity:0;pointer-events:none}
+.kind .kic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--sunk);color:var(--green)}
+.kind b{font-size:15px}
+.kind small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.kind:has(input:checked){border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.kind:has(input:checked) .kic{background:var(--green);color:#fff}
+.kind:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px}
+@media (max-width:420px){.kindpick{grid-template-columns:1fr}}
