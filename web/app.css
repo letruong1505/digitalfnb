@@ -618,3 +618,11 @@ td{padding:13px 16px}
 .kind:has(input:checked) .kic{background:var(--green);color:#fff}
 .kind:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px}
 @media (max-width:420px){.kindpick{grid-template-columns:1fr}}
+/* ---------- soạn bài đăng Facebook ---------- */
+.fbp{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+.fbp-prev canvas{width:100%;height:auto;aspect-ratio:1/1;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:block}
+.fbp .chips{display:flex;flex-wrap:wrap;gap:6px}
+.fbdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid;margin-right:6px;vertical-align:-2px}
+.fbp textarea{min-height:190px;font-family:inherit;line-height:1.45}
+.fbp-help{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (max-width:760px){.fbp{grid-template-columns:1fr}}

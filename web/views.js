@@ -254,7 +254,7 @@ function renderProductForm() {
     ${typeof pfOptsHtml === "function" ? pfOptsHtml(f) : ""}
     ${f.ingredient || f.isCombo ? "" : `<label class="check"><input type="checkbox" data-in="pfd" ${f.daily ? "checked" : ""}> Món bán theo ngày (thỉnh thoảng mới có: mặc định ẩn, chủ quán bật trong "Món hôm nay" kèm giá và số lượng)</label>`}
     <label class="check"><input type="checkbox" id="pf-hidden" data-in="pfh" ${f.hidden ? "checked" : ""}> Ngừng bán (ẩn khỏi màn hình bán hàng)</label>
-    <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
+    <div class="row">${!isNew ? `<button type="button" class="btn danger" data-act="pfDelete" data-confirm="Bấm lần nữa để xóa">Xóa</button>${f.ingredient ? "" : `<button type="button" class="btn" data-act="fbProduct" data-id="${esc(f.id)}">Soạn bài Facebook</button>`}` : ""}<span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri" type="submit">${isNew ? "Thêm vào kho" : "Lưu thay đổi"}</button></div>
   </form>`, { wide: true, focus: isNew ? "#pf-name" : null });
   $("#pForm").addEventListener("submit", e => { e.preventDefault(); saveProductForm(); });
 }
